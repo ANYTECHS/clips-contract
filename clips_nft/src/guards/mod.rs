@@ -101,6 +101,7 @@
 //! 5. Update this module-level documentation.
 
 pub mod admin;
+pub mod approved_operator;
 pub mod caller;
 pub mod compose;
 pub mod creator;
@@ -112,6 +113,9 @@ pub mod purchase_state;
 pub mod royalty;
 pub mod token_frozen;
 pub mod token_active;
+pub mod token_ownership;
+pub mod transfer_authorization;
+pub mod transfer_recipient;
 
 pub use admin::{check_caller_is_admin, get_configured_admin, require_admin};
 pub use caller::{get_caller, is_valid_caller, require_valid_caller};
