@@ -172,7 +172,7 @@ pub fn check_not_blacklisted(env: &Env, from: &Address, to: &Address) -> Result<
 /// # Errors
 /// - [`Error::InvalidRecipient`] — `to` is the contract itself.
 pub fn check_valid_recipient(env: &Env, to: &Address) -> Result<(), Error> {
-    crate::transfer_recipient_guard::check_not_contract_address(env, to)
+    crate::guards::transfer_recipient::check_not_contract_address(env, to)
 }
 
 /// Reject transfers that would leave ownership unchanged.
@@ -180,7 +180,7 @@ pub fn check_valid_recipient(env: &Env, to: &Address) -> Result<(), Error> {
 /// Delegates to [`crate::transfer_recipient_guard::check_not_self_transfer`]
 /// (issue #1025).
 pub fn check_not_self_transfer(from: &Address, to: &Address) -> Result<(), Error> {
-    crate::transfer_recipient_guard::check_not_self_transfer(from, to)
+    crate::guards::transfer_recipient::check_not_self_transfer(from, to)
 }
 
 /// Issues #730 / #731 — verify `caller` is permitted to transfer `token_id`.
@@ -204,7 +204,7 @@ pub fn check_caller_authorized(
     from: &Address,
     token_id: TokenId,
 ) -> Result<(), Error> {
-    crate::transfer_auth_guard::require_transfer_authorization(env, caller, from, token_id)
+    crate::guards::transfer_authorization::require_transfer_authorization(env, caller, from, token_id)
 }
 
 pub fn require_operator_authorized(
