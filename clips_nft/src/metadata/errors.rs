@@ -83,6 +83,27 @@ pub enum MetadataError {
     /// Returned when metadata cannot be encoded or decoded, for example
     /// due to corrupt or incompatible stored data.
     SerializationError = 109,
+    /// Creator metadata is invalid.
+    ///
+    /// Returned when creator information fails validation due to:
+    /// - Missing or malformed creator address
+    /// - Invalid display name
+    InvalidCreator = 105,
+
+    /// Royalty metadata is invalid.
+    ///
+    /// Returned when royalty information fails validation due to:
+    /// - Missing or malformed royalty recipient address
+    /// - Royalty percentage out of the valid range (0-10000 basis points)
+    InvalidRoyalty = 106,
+
+    /// Collection metadata is invalid.
+    ///
+    /// Returned when collection information fails validation due to:
+    /// - Empty or oversized collection name
+    /// - Invalid symbol
+    /// - Invalid description or banner URI
+    InvalidCollection = 107,
 }
 
 #[cfg(test)]
@@ -112,6 +133,15 @@ mod tests {
                     "Error codes at index {} and {} should be unique",
                     i, j
                 );
+            MetadataError::InvalidCreator as u32,
+            MetadataError::InvalidRoyalty as u32,
+            MetadataError::InvalidCollection as u32,
+        ];
+
+        assert_eq!(errors.len(), 8, "All error codes should be unique");
+        for i in 0..errors.len() {
+            for j in (i + 1)..errors.len() {
+                assert_ne!(errors[i], errors[j]);
             }
         }
     }
@@ -128,6 +158,9 @@ mod tests {
         assert_eq!(MetadataError::InvalidField as u32, 107);
         assert_eq!(MetadataError::InvalidAttribute as u32, 108);
         assert_eq!(MetadataError::SerializationError as u32, 109);
+        assert_eq!(MetadataError::InvalidCreator as u32, 105);
+        assert_eq!(MetadataError::InvalidRoyalty as u32, 106);
+        assert_eq!(MetadataError::InvalidCollection as u32, 107);
     }
     #[ignore]
     #[test]

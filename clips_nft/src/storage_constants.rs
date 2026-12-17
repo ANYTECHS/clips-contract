@@ -11,6 +11,10 @@
 //! - [`persistent_prefix`] — string prefixes for persistent per-token/per-address keys.
 //! - [`temporary_prefix`] — string prefixes for temporary (short-TTL) storage keys.
 //! - [`event_keys`] — topic strings used when publishing contract events.
+//!
+//! This module is the single source of truth for storage constants.  Other
+//! modules (e.g. `storage::keys`, `metadata::constants`) re-export or reference
+//! these values instead of declaring their own literals.
 
 // ─── Contract / migration version ───────────────────────────────────────────
 
@@ -62,6 +66,30 @@ pub const MIN_PLATFORM_FEE_BPS: u32 = 0;
 pub const MAX_SALE_PRICE: i128 = i128::MAX / 2;
 /// Maximum mint cooldown period in seconds (~30 days).
 pub const MAX_MINT_COOLDOWN_SECS: u64 = 30 * 24 * 60 * 60;
+/// Maximum number of metadata records that may be registered at once.
+pub const MAX_METADATA_RECORDS: u32 = 10_000;
+/// Maximum length of a metadata record URI in bytes.
+pub const MAX_METADATA_RECORD_URI_BYTES: u32 = MAX_METADATA_URI_BYTES;
+/// Maximum length of a thumbnail image URI in bytes.
+pub const MAX_THUMBNAIL_URI_BYTES: u32 = MAX_METADATA_URI_BYTES;
+/// Maximum length of a preview video URI in bytes.
+pub const MAX_PREVIEW_VIDEO_URI_BYTES: u32 = MAX_METADATA_URI_BYTES;
+/// Maximum number of tokens a single wallet may hold.
+pub const MAX_TOKENS_PER_OWNER: u32 = MAX_COLLECTION_LIMIT;
+/// Maximum number of tokens a single creator may have created.
+pub const MAX_TOKENS_PER_CREATOR: u32 = MAX_COLLECTION_LIMIT;
+/// Maximum number of open listings allowed per token.
+pub const MAX_LISTINGS_PER_TOKEN: u32 = 1;
+/// Maximum number of open offers allowed per token.
+pub const MAX_OFFERS_PER_TOKEN: u32 = 100;
+/// Maximum length of a payment ID string in bytes.
+pub const MAX_PAYMENT_ID_BYTES: u32 = 128;
+/// Maximum length of a signature hash string in bytes.
+pub const MAX_SIGNATURE_HASH_BYTES: u32 = 128;
+/// Maximum length of an administrator address string in bytes.
+pub const MAX_ADDRESS_BYTES: u32 = 128;
+/// Minimum sale price (0 = free transfers allowed).
+pub const MIN_SALE_PRICE: i128 = 0;
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
 
@@ -81,6 +109,38 @@ pub const DEFAULT_MINT_COOLDOWN_SECS: u64 = 0;
 pub const DEFAULT_METADATA_VERSION: u32 = 1;
 /// Default listing/offer expiry window in seconds (~7 days).
 pub const DEFAULT_LISTING_EXPIRY_SECS: u64 = 7 * 24 * 60 * 60;
+/// Default maximum number of metadata records.
+pub const DEFAULT_MAX_METADATA_RECORDS: u32 = MAX_METADATA_RECORDS;
+/// Default maximum metadata record URI length in bytes.
+pub const DEFAULT_MAX_METADATA_RECORD_URI_BYTES: u32 = MAX_METADATA_RECORD_URI_BYTES;
+/// Default maximum thumbnail URI length in bytes.
+pub const DEFAULT_MAX_THUMBNAIL_URI_BYTES: u32 = MAX_THUMBNAIL_URI_BYTES;
+/// Default maximum preview video URI length in bytes.
+pub const DEFAULT_MAX_PREVIEW_VIDEO_URI_BYTES: u32 = MAX_PREVIEW_VIDEO_URI_BYTES;
+/// Default maximum number of open offers per token.
+pub const DEFAULT_MAX_OFFERS_PER_TOKEN: u32 = MAX_OFFERS_PER_TOKEN;
+/// Default maximum number of administrators.
+pub const DEFAULT_MAX_ADMINISTRATOR_COUNT: u32 = MAX_ADMINISTRATOR_COUNT;
+/// Default royalty recipient count (0 = none configured).
+pub const DEFAULT_ROYALTY_RECIPIENT_COUNT: u32 = 0;
+/// Default metadata record count (0 = none registered).
+pub const DEFAULT_METADATA_RECORD_COUNT: u32 = 0;
+/// Default platform revenue accumulator.
+pub const DEFAULT_PLATFORM_REVENUE: i128 = 0;
+/// Default royalty payments disabled flag.
+pub const DEFAULT_ROYALTY_PAYMENTS_DISABLED: bool = false;
+/// Default signer public key (unset).
+pub const DEFAULT_SIGNER: &str = "";
+/// Default collection name (unset).
+pub const DEFAULT_COLLECTION_NAME: &str = "";
+/// Default collection symbol (unset).
+pub const DEFAULT_COLLECTION_SYMBOL: &str = "";
+/// Default metadata URI (unset).
+pub const DEFAULT_METADATA_URI: &str = "";
+/// Default thumbnail URI (unset).
+pub const DEFAULT_THUMBNAIL_URI: &str = "";
+/// Default preview video URI (unset).
+pub const DEFAULT_PREVIEW_VIDEO_URI: &str = "";
 
 // ─── Storage key namespace prefixes (issue #1186) ─────────────────────────────
 
@@ -118,6 +178,38 @@ pub mod instance_prefix {
     pub const SYMBOL: &str = "symbol";
     /// Global royalty payments enabled/disabled flag.
     pub const ROYALTY_PAYMENTS_DISABLED: &str = "royalty_payments_disabled";
+    /// Registered metadata record existence marker (keyed by URI).
+    pub const METADATA_RECORD: &str = "metadata_record";
+    /// Metadata record count / registry index.
+    pub const METADATA_RECORD_COUNT: &str = "metadata_record_count";
+    /// Maximum metadata record URI length setting.
+    pub const MAX_METADATA_RECORD_URI_BYTES: &str = "max_metadata_record_uri_bytes";
+    /// Maximum metadata record count setting.
+    pub const MAX_METADATA_RECORDS: &str = "max_metadata_records";
+    /// Maximum thumbnail URI length setting.
+    pub const MAX_THUMBNAIL_URI_BYTES: &str = "max_thumbnail_uri_bytes";
+    /// Maximum preview video URI length setting.
+    pub const MAX_PREVIEW_VIDEO_URI_BYTES: &str = "max_preview_video_uri_bytes";
+    /// Maximum open offers per token setting.
+    pub const MAX_OFFERS_PER_TOKEN: &str = "max_offers_per_token";
+    /// Maximum administrator count setting.
+    pub const MAX_ADMINISTRATOR_COUNT: &str = "max_administrator_count";
+    /// Maximum mint cooldown setting.
+    pub const MAX_MINT_COOLDOWN_SECS: &str = "max_mint_cooldown_secs";
+    /// Maximum metadata URI size setting.
+    pub const MAX_METADATA_SIZE: &str = "max_metadata_size";
+    /// Mint cooldown setting.
+    pub const MINT_COOLDOWN_SECS: &str = "mint_cooldown_secs";
+    /// Metadata schema version setting.
+    pub const METADATA_VERSION: &str = "metadata_version";
+    /// Listing expiry window setting.
+    pub const LISTING_EXPIRY_SECS: &str = "listing_expiry_secs";
+    /// Batch transfer size setting.
+    pub const MAX_BATCH_TRANSFER_SIZE: &str = "max_batch_transfer_size";
+    /// Batch mint size setting.
+    pub const MAX_BATCH_MINT_SIZE: &str = "max_batch_mint_size";
+    /// Collection size setting.
+    pub const MAX_COLLECTION_SIZE: &str = "max_collection_size";
 }
 
 /// Logical prefixes for persistent (per-token / per-address) storage keys.
@@ -186,6 +278,12 @@ pub mod temporary_prefix {
     pub const MINT_COOLDOWN: &str = "mint_cooldown";
     /// Short-lived signature nonce validity window.
     pub const SIGNATURE_WINDOW: &str = "sig_window";
+    /// Ephemeral rate-limit window for mint operations.
+    pub const MINT_RATE_LIMIT: &str = "mint_rate_limit";
+    /// Ephemeral rate-limit window for transfer operations.
+    pub const TRANSFER_RATE_LIMIT: &str = "transfer_rate_limit";
+    /// Ephemeral cache of recently validated payment IDs.
+    pub const PAYMENT_ID_CACHE: &str = "payment_id_cache";
 }
 
 // ─── Event key prefixes ───────────────────────────────────────────────────────
@@ -254,6 +352,52 @@ mod tests {
     }
 
     #[test]
+    fn additional_limits_are_consistent() {
+        assert!(MIN_SALE_PRICE <= MAX_SALE_PRICE);
+        assert!(MAX_METADATA_RECORD_URI_BYTES <= MAX_METADATA_URI_BYTES);
+        assert!(MAX_THUMBNAIL_URI_BYTES <= MAX_METADATA_URI_BYTES);
+        assert!(MAX_PREVIEW_VIDEO_URI_BYTES <= MAX_METADATA_URI_BYTES);
+        assert!(MAX_TOKENS_PER_OWNER <= MAX_COLLECTION_LIMIT);
+        assert!(MAX_TOKENS_PER_CREATOR <= MAX_COLLECTION_LIMIT);
+        assert!(MAX_LISTINGS_PER_TOKEN >= 1);
+        assert!(MAX_OFFERS_PER_TOKEN >= 1);
+        assert!(MAX_PAYMENT_ID_BYTES > 0);
+        assert!(MAX_SIGNATURE_HASH_BYTES > 0);
+        assert!(MAX_ADDRESS_BYTES > 0);
+        assert!(MAX_METADATA_RECORDS > 0);
+    }
+
+    #[test]
+    fn additional_defaults_are_within_limits() {
+        assert!(DEFAULT_MAX_METADATA_RECORDS <= MAX_METADATA_RECORDS);
+        assert!(DEFAULT_MAX_METADATA_RECORD_URI_BYTES <= MAX_METADATA_RECORD_URI_BYTES);
+        assert!(DEFAULT_MAX_THUMBNAIL_URI_BYTES <= MAX_THUMBNAIL_URI_BYTES);
+        assert!(DEFAULT_MAX_PREVIEW_VIDEO_URI_BYTES <= MAX_PREVIEW_VIDEO_URI_BYTES);
+        assert!(DEFAULT_MAX_OFFERS_PER_TOKEN <= MAX_OFFERS_PER_TOKEN);
+        assert!(DEFAULT_MAX_ADMINISTRATOR_COUNT <= MAX_ADMINISTRATOR_COUNT);
+        assert_eq!(DEFAULT_PLATFORM_REVENUE, 0);
+        assert!(!DEFAULT_ROYALTY_PAYMENTS_DISABLED);
+    }
+
+    #[test]
+    fn prefix_strings_are_non_empty() {
+        let prefixes = [
+            instance_prefix::ADMIN,
+            instance_prefix::CONFIG,
+            instance_prefix::VERSION,
+            instance_prefix::METADATA_RECORD,
+            persistent_prefix::TOKEN,
+            persistent_prefix::METADATA,
+            persistent_prefix::ROYALTY,
+            temporary_prefix::MINT_COOLDOWN,
+            temporary_prefix::SIGNATURE_WINDOW,
+        ];
+        for p in prefixes {
+            assert!(!p.is_empty());
+        }
+    }
+
+    #[test]
     fn event_key_strings_are_non_empty() {
         let keys = [
             event_keys::CONFIG_UPDATE,
@@ -270,3 +414,12 @@ mod tests {
         }
     }
 }
+
+// ─── Re-exports for convenience ───────────────────────────────────────────────
+
+/// Re-export of the instance-scoped key prefixes.
+pub use instance_prefix as instance_keys;
+/// Re-export of the persistent key prefixes.
+pub use persistent_prefix as persistent_keys;
+/// Re-export of the temporary key prefixes.
+pub use temporary_prefix as temporary_keys;
