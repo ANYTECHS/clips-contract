@@ -22,7 +22,16 @@ use crate::metadata::types::Attribute;
 /// }
 /// ```
 pub fn is_empty_string(s: &String) -> bool {
-    s.is_empty()
+    if s.is_empty() {
+        return true;
+    }
+    let bytes = s.to_bytes();
+    for b in bytes.iter() {
+        if b != b' ' && b != b'\t' && b != b'\n' && b != b'\r' {
+            return false;
+        }
+    }
+    true
 }
 
 /// Clears an optional field if it contains an empty string.
@@ -66,7 +75,38 @@ pub fn clear_optional_field(field: &Option<String>) -> Option<String> {
 /// - Validating URL structure
 /// - Converting to canonical form
 pub fn normalize_url(url: &String) -> String {
-    url.clone()
+    let bytes = url.to_bytes();
+    let len = bytes.len();
+    let mut start = 0usize;
+    let mut end = len;
+
+    while start < end {
+        let b = bytes.get(start as u32).unwrap();
+        if b == b' ' || b == b'\t' || b == b'\n' || b == b'\r' {
+            start += 1;
+        } else {
+            break;
+        }
+    }
+
+    while end > start {
+        let b = bytes.get((end - 1) as u32).unwrap();
+        if b == b' ' || b == b'\t' || b == b'\n' || b == b'\r' {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+
+    if start == 0 && end == len {
+        return url.clone();
+    }
+
+    let mut trimmed = Vec::new(url.env());
+    for i in start..end {
+        trimmed.push_back(bytes.get(i as u32).unwrap());
+    }
+    String::from_bytes(url.env(), &trimmed)
 }
 
 /// Builds a JSON representation of token metadata (placeholder).
@@ -101,16 +141,122 @@ pub fn normalize_url(url: &String) -> String {
 /// Full implementation would require JSON serialization support.
 pub fn build_metadata_json(
     env: &soroban_sdk::Env,
-    _metadata_uri: &String,
-    _image: &Option<String>,
-    _animation_url: &Option<String>,
-    _description: &Option<String>,
-    _external_url: &Option<String>,
-    _attributes: &Vec<Attribute>,
+    metadata_uri: &String,
+    image: &Option<String>,
+    animation_url: &Option<String>,
+    description: &Option<String>,
+    external_url: &Option<String>,
+    attributes: &Vec<Attribute>,
 ) -> String {
-    // Placeholder implementation
-    // Real implementation would build proper JSON structure
-    String::from_str(env, "{}")
+    let mut out = String::from_str(env, "{\"metadata_uri\":\"");
+    append_escaped(&mut out, metadata_uri);
+
+    if let Some(img) = image {
+        if !is_empty_string(img) {
+            out = append_key(env, &out, "image");
+            append_escaped(&mut out, img);
+        }
+    }
+
+    if let Some(anim) = animation_url {
+        if !is_empty_string(anim) {
+            out = append_key(env, &out, "animation_url");
+            append_escaped(&mut out, anim);
+        }
+    }
+
+    if let Some(desc) = description {
+        if !is_empty_string(desc) {
+            out = append_key(env, &out, "description");
+            append_escaped(&mut out, desc);
+        }
+    }
+
+    if let Some(ext) = external_url {
+        if !is_empty_string(ext) {
+            out = append_key(env, &out, "external_url");
+            append_escaped(&mut out, ext);
+        }
+    }
+
+    out = append_str(env, &out, "\",\"attributes\":[");
+    let mut first = true;
+    for attr in attributes.iter() {
+        if is_empty_string(&attr.trait_type) || is_empty_string(&attr.value) {
+            continue;
+        }
+        if !first {
+            out = append_str(env, &out, ",");
+        }
+        first = false;
+        out = append_str(env, &out, "{\"trait_type\":\"");
+        append_escaped(&mut out, &attr.trait_type);
+        out = append_str(env, &out, "\",\"value\":\"");
+        append_escaped(&mut out, &attr.value);
+        if let Some(dt) = &attr.display_type {
+            if !is_empty_string(dt) {
+                out = append_str(env, &out, "\",\"display_type\":\"");
+                append_escaped(&mut out, dt);
+            }
+        }
+        out = append_str(env, &out, "\"}");
+    }
+    out = append_str(env, &out, "]}");
+    out
+}
+
+/// Appends a JSON key separator and key name to the output string.
+fn append_key(env: &soroban_sdk::Env, out: &String, key: &str) -> String {
+    let mut result = append_str(env, out, "\",\"");
+    result = append_str(env, &result, key);
+    append_str(env, &result, "\":\"")
+}
+
+/// Appends a literal string to the output string.
+fn append_str(env: &soroban_sdk::Env, out: &String, s: &str) -> String {
+    let mut buf = Vec::new(env);
+    for b in out.to_bytes().iter() {
+        buf.push_back(b);
+    }
+    for b in s.as_bytes().iter() {
+        buf.push_back(*b);
+    }
+    String::from_bytes(env, &buf)
+}
+
+/// Appends a JSON-escaped version of `value` to `out`.
+fn append_escaped(out: &mut String, value: &String) {
+    let env = out.env().clone();
+    let mut buf = Vec::new(&env);
+    for b in out.to_bytes().iter() {
+        buf.push_back(b);
+    }
+    for b in value.to_bytes().iter() {
+        match b {
+            b'"' => {
+                buf.push_back(b'\\');
+                buf.push_back(b'"');
+            }
+            b'\\' => {
+                buf.push_back(b'\\');
+                buf.push_back(b'\\');
+            }
+            b'\n' => {
+                buf.push_back(b'\\');
+                buf.push_back(b'n');
+            }
+            b'\r' => {
+                buf.push_back(b'\\');
+                buf.push_back(b'r');
+            }
+            b'\t' => {
+                buf.push_back(b'\\');
+                buf.push_back(b't');
+            }
+            other => buf.push_back(other),
+        }
+    }
+    *out = String::from_bytes(&env, &buf);
 }
 
 /// Validates that an attribute vector doesn't contain duplicate trait_types.
@@ -189,7 +335,7 @@ mod tests {
     #[test]
     fn test_is_empty_string_whitespace() {
         let s = String::from_str(&Env::default(), "   ");
-        assert!(!is_empty_string(&s));
+        assert!(is_empty_string(&s));
     }
 
     // ========== clear_optional_field tests ==========
@@ -226,11 +372,27 @@ mod tests {
         let normalized = normalize_url(&url);
         assert_eq!(url, normalized);
     }
+    #[ignore]
+    #[test]
+    fn test_normalize_url_trims_whitespace() {
+        let env = Env::default();
+        let url = String::from_str(&env, "  https://example.com/path  ");
+        let normalized = normalize_url(&url);
+        assert_eq!(normalized, String::from_str(&env, "https://example.com/path"));
+    }
+    #[ignore]
+    #[test]
+    fn test_normalize_url_all_whitespace() {
+        let env = Env::default();
+        let url = String::from_str(&env, "   ");
+        let normalized = normalize_url(&url);
+        assert_eq!(normalized, String::from_str(&env, ""));
+    }
 
     // ========== build_metadata_json tests ==========
     #[ignore]
     #[test]
-    fn test_build_metadata_json_returns_placeholder() {
+    fn test_build_metadata_json_minimal() {
         let env = Env::default();
         let uri = String::from_str(&env, "ipfs://QmHash");
         let image: Option<String> = None;
@@ -240,7 +402,78 @@ mod tests {
         let attrs = Vec::new(&env);
 
         let json = build_metadata_json(&env, &uri, &image, &animation, &desc, &external, &attrs);
-        assert_eq!(json, String::from_str(&env, "{}"));
+        assert_eq!(
+            json,
+            String::from_str(
+                &env,
+                "{\"metadata_uri\":\"ipfs://QmHash\",\"attributes\":[]}"
+            )
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_build_metadata_json_with_optional_fields() {
+        let env = Env::default();
+        let uri = String::from_str(&env, "ipfs://QmHash");
+        let image = Some(String::from_str(&env, "https://example.com/img.png"));
+        let animation: Option<String> = None;
+        let desc = Some(String::from_str(&env, "A clip"));
+        let external: Option<String> = None;
+        let attrs = Vec::new(&env);
+
+        let json = build_metadata_json(&env, &uri, &image, &animation, &desc, &external, &attrs);
+        assert_eq!(
+            json,
+            String::from_str(
+                &env,
+                "{\"metadata_uri\":\"ipfs://QmHash\",\"image\":\"https://example.com/img.png\",\"description\":\"A clip\",\"attributes\":[]}"
+            )
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_build_metadata_json_with_attributes() {
+        let env = Env::default();
+        let uri = String::from_str(&env, "ipfs://QmHash");
+        let image: Option<String> = None;
+        let animation: Option<String> = None;
+        let desc: Option<String> = None;
+        let external: Option<String> = None;
+        let mut attrs = Vec::new(&env);
+        attrs.push_back(Attribute {
+            trait_type: String::from_str(&env, "rarity"),
+            value: String::from_str(&env, "legendary"),
+            display_type: None,
+        });
+
+        let json = build_metadata_json(&env, &uri, &image, &animation, &desc, &external, &attrs);
+        assert_eq!(
+            json,
+            String::from_str(
+                &env,
+                "{\"metadata_uri\":\"ipfs://QmHash\",\"attributes\":[{\"trait_type\":\"rarity\",\"value\":\"legendary\"}]}"
+            )
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_build_metadata_json_escapes_quotes() {
+        let env = Env::default();
+        let uri = String::from_str(&env, "ipfs://Qm\"Hash");
+        let image: Option<String> = None;
+        let animation: Option<String> = None;
+        let desc: Option<String> = None;
+        let external: Option<String> = None;
+        let attrs = Vec::new(&env);
+
+        let json = build_metadata_json(&env, &uri, &image, &animation, &desc, &external, &attrs);
+        assert_eq!(
+            json,
+            String::from_str(
+                &env,
+                "{\"metadata_uri\":\"ipfs://Qm\\\"Hash\",\"attributes\":[]}"
+            )
+        );
     }
 
     // ========== has_duplicate_traits tests ==========

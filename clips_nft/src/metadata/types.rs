@@ -132,6 +132,28 @@ impl Attribute {
     pub fn has_display_type(&self) -> bool {
         self.display_type.is_some()
     }
+
+    /// Returns `true` if both `trait_type` and `value` are non-empty.
+    ///
+    /// An attribute with an empty trait name or an empty value carries no
+    /// meaningful information and should be rejected by validation.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let attr = Attribute::new(
+    ///     String::from_str(&env, "rarity"),
+    ///     String::from_str(&env, "legendary"),
+    /// );
+    /// assert!(attr.is_valid());
+    /// ```
+    pub fn is_valid(&self) -> bool {
+        !self.trait_type.is_empty() && !self.value.is_empty()
+    }
+
+    /// Returns the `display_type` hint, if any.
+    pub fn display_type(&self) -> Option<&String> {
+        self.display_type.as_ref()
+    }
 }
 
 /// Primary metadata structure for ClipCash NFTs.
@@ -325,6 +347,14 @@ impl MetadataImage {
             Some((self.width, self.height))
         }
     }
+
+    /// Returns `true` if the image has a non-empty URL and MIME type.
+    ///
+    /// This is a lightweight structural check; full URI/protocol validation is
+    /// performed by the validation module.
+    pub fn is_valid(&self) -> bool {
+        !self.image_url.is_empty() && !self.mime_type.is_empty()
+    }
 }
 
 /// ClipMetadata instances are stored in persistent storage using the
@@ -422,6 +452,19 @@ impl CreatorMetadata {
     pub fn set_verified(mut self, verified: bool) -> Self {
         self.verified = verified;
         self
+    }
+
+    /// Returns the creator's display name, if set.
+    pub fn display_name(&self) -> Option<&String> {
+        self.display_name.as_ref()
+    }
+
+    /// Returns `true` if the creator has a non-empty display name.
+    pub fn has_display_name(&self) -> bool {
+        match &self.display_name {
+            Some(name) => !name.is_empty(),
+            None => false,
+        }
     }
 }
 
@@ -595,6 +638,51 @@ impl ClipMetadata {
     pub fn touch(&mut self, env: &Env) {
         self.updated_at = env.ledger().timestamp();
     }
+
+    /// Returns the platform this clip originated from.
+    pub fn platform(&self) -> SocialPlatform {
+        self.platform.clone()
+    }
+
+    /// Returns the language code, if set.
+    pub fn language(&self) -> Option<&String> {
+        self.language.as_ref()
+    }
+
+    /// Returns the thumbnail image, if set.
+    pub fn thumbnail(&self) -> Option<&MetadataImage> {
+        self.thumbnail.as_ref()
+    }
+
+    /// Sets the thumbnail image for this metadata.
+    pub fn set_thumbnail(&mut self, thumbnail: Option<MetadataImage>) {
+        self.thumbnail = thumbnail;
+    }
+
+    /// Sets the clip duration in seconds.
+    pub fn set_duration(&mut self, duration: Option<u64>) {
+        self.duration = duration;
+    }
+
+    /// Sets the clip category (e.g., `"gaming"`, `"music"`).
+    pub fn set_category(&mut self, category: Option<String>) {
+        self.category = category;
+    }
+
+    /// Sets the language code (e.g., `"en"`, `"es"`).
+    pub fn set_language(&mut self, language: Option<String>) {
+        self.language = language;
+    }
+
+    /// Sets the originating social platform.
+    pub fn set_platform(&mut self, platform: SocialPlatform) {
+        self.platform = platform;
+    }
+
+    /// Appends an attribute to this metadata's attribute list.
+    pub fn add_attribute(&mut self, attribute: Attribute) {
+        self.attributes.push_back(attribute);
+    }
 }
 
 /// Complete metadata representation for an NFT token.
@@ -657,6 +745,16 @@ impl TokenMetadata {
             || self.description.is_some()
             || self.external_url.is_some()
             || !self.attributes.is_empty()
+    }
+
+    /// Returns the number of attributes associated with this metadata.
+    pub fn attribute_count(&self) -> u32 {
+        self.attributes.len()
+    }
+
+    /// Appends an attribute to this metadata's attribute list.
+    pub fn add_attribute(&mut self, attribute: Attribute) {
+        self.attributes.push_back(attribute);
     }
 }
 
