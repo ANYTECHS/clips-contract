@@ -53,6 +53,28 @@ pub enum MetadataError {
     /// Returned when attempting to process metadata with a version
     /// that the contract does not recognize or support.
     UnsupportedVersion = 104,
+
+    /// Creator metadata is invalid.
+    ///
+    /// Returned when creator information fails validation due to:
+    /// - Missing or malformed creator address
+    /// - Invalid display name
+    InvalidCreator = 105,
+
+    /// Royalty metadata is invalid.
+    ///
+    /// Returned when royalty information fails validation due to:
+    /// - Missing or malformed royalty recipient address
+    /// - Royalty percentage out of the valid range (0-10000 basis points)
+    InvalidRoyalty = 106,
+
+    /// Collection metadata is invalid.
+    ///
+    /// Returned when collection information fails validation due to:
+    /// - Empty or oversized collection name
+    /// - Invalid symbol
+    /// - Invalid description or banner URI
+    InvalidCollection = 107,
 }
 
 #[cfg(test)]
@@ -67,19 +89,17 @@ mod tests {
             MetadataError::MetadataTooLarge as u32,
             MetadataError::MissingImage as u32,
             MetadataError::UnsupportedVersion as u32,
+            MetadataError::InvalidCreator as u32,
+            MetadataError::InvalidRoyalty as u32,
+            MetadataError::InvalidCollection as u32,
         ];
 
-        assert_eq!(errors.len(), 5, "All error codes should be unique");
-        assert_ne!(errors[0], errors[1]);
-        assert_ne!(errors[0], errors[2]);
-        assert_ne!(errors[0], errors[3]);
-        assert_ne!(errors[0], errors[4]);
-        assert_ne!(errors[1], errors[2]);
-        assert_ne!(errors[1], errors[3]);
-        assert_ne!(errors[1], errors[4]);
-        assert_ne!(errors[2], errors[3]);
-        assert_ne!(errors[2], errors[4]);
-        assert_ne!(errors[3], errors[4]);
+        assert_eq!(errors.len(), 8, "All error codes should be unique");
+        for i in 0..errors.len() {
+            for j in (i + 1)..errors.len() {
+                assert_ne!(errors[i], errors[j]);
+            }
+        }
     }
     #[ignore]
     #[test]
@@ -89,6 +109,9 @@ mod tests {
         assert_eq!(MetadataError::MetadataTooLarge as u32, 102);
         assert_eq!(MetadataError::MissingImage as u32, 103);
         assert_eq!(MetadataError::UnsupportedVersion as u32, 104);
+        assert_eq!(MetadataError::InvalidCreator as u32, 105);
+        assert_eq!(MetadataError::InvalidRoyalty as u32, 106);
+        assert_eq!(MetadataError::InvalidCollection as u32, 107);
     }
     #[ignore]
     #[test]

@@ -115,6 +115,67 @@ pub struct MetadataImage {
 
 ---
 
+#### `CreatorMetadata` (Issue #1573)
+
+Stores creator information associated with every NFT.
+
+```rust
+#[contracttype]
+pub struct CreatorMetadata {
+    pub address: String,        // Required. Creator wallet address.
+    pub display_name: String,   // Optional. Human-readable creator name.
+    pub verified: bool,         // Verification flag (admin-controlled).
+}
+```
+
+**Constraints:**
+- `address`: required, non-empty, max 128 characters
+- `display_name`: optional, max 64 characters (empty string allowed)
+- `verified`: defaults to `false`; only the contract admin may set it to `true`
+
+---
+
+#### `RoyaltyMetadata` (Issue #1574)
+
+Stores royalty information inside NFT metadata.
+
+```rust
+#[contracttype]
+pub struct RoyaltyMetadata {
+    pub recipient: String,      // Required. Royalty recipient address.
+    pub percentage: u32,        // Required. Basis points (0–10000 = 0%–100%).
+}
+```
+
+**Constraints:**
+- `recipient`: required, non-empty, max 128 characters
+- `percentage`: must be `<= 10_000` basis points (100%); `0` is allowed
+- Validation is performed on construction and on every update
+
+---
+
+#### `CollectionMetadata` (Issue #1575)
+
+Describes the NFT collection as a whole.
+
+```rust
+#[contracttype]
+pub struct CollectionMetadata {
+    pub name: String,          // Required. Collection name.
+    pub symbol: String,        // Required. Collection symbol/ticker.
+    pub description: String,   // Optional. Collection description.
+    pub banner_uri: String,    // Optional. Banner image URI.
+}
+```
+
+**Constraints:**
+- `name`: required, non-empty, max 64 characters
+- `symbol`: required, non-empty, max 16 characters
+- `description`: optional, max 1000 characters
+- `banner_uri`: optional, must use a supported protocol (`https://`, `ipfs://`, `ar://`) when non-empty, max 512 characters
+
+---
+
 ### Metadata Timestamps
 
 Tracks creation and last-update times for audit and policy enforcement.
@@ -163,6 +224,9 @@ pub struct MetadataVersion {
 | `animation_url` | `Option<String>` | Video or animation content URL. | 512 chars |
 | `external_url` | `Option<String>` | Link to original platform or creator page. | 512 chars |
 | `attributes` | `Vec<Attribute>` | Trait/attribute pairs for filtering and display. | 50 items |
+| `creator` | `Option<CreatorMetadata>` | Creator address, display name, and verification flag. | — |
+| `royalty` | `Option<RoyaltyMetadata>` | Royalty recipient and percentage (basis points). | — |
+| `collection` | `Option<CollectionMetadata>` | Collection name, symbol, description, and banner URI. | — |
 
 ---
 
@@ -476,6 +540,27 @@ validate_url("")                      -> Err(MalformedUrl)
 | `attributes` | Empty vec | >50 | — | Reject |
 | `trait_type` | Reject | >64 | — | — |
 | `value` | Reject | >128 | — | — |
+| `creator.address` | Reject | >128 | — | — |
+| `creator.display_name` | Skip | >64 | — | — |
+| `royalty.recipient` | Reject | >128 | — | — |
+| `royalty.percentage` | — | >10000 bps | — | — |
+| `collection.name` | Reject | >64 | — | — |
+| `collection.symbol` | Reject | >16 | — | — |
+| `collection.description` | Skip | >1000 | — | — |
+| `collection.banner_uri` | Skip | >512 | Reject | — |
+
+### Creator, Royalty, and Collection Validation
+
+```rust
+// CreatorMetadata
+validate_creator(&env, &creator)?;   // Rejects empty address, over-long fields
+
+// RoyaltyMetadata
+validate_royalty(&env, &royalty)?;   // Rejects empty recipient, percentage > 10_000
+
+// CollectionMetadata
+validate_collection(&env, &collection)?;  // Rejects empty name/symbol, bad banner URI
+```
 
 ### Helper Utilities
 
@@ -497,6 +582,8 @@ validate_url("")                      -> Err(MalformedUrl)
 DataKey::Metadata(token_id)        -> String (metadata URI)
 DataKey::MetadataUpdated(token_id) -> bool   (update consumed flag)
 DataKey::MetadataTimestamps(token_id) -> MetadataTimestamps
+DataKey::CreatorMetadata(token_id) -> CreatorMetadata
+DataKey::RoyaltyMetadata(token_id) -> RoyaltyMetadata
 ```
 
 ### Instance Storage (Global)
@@ -506,6 +593,7 @@ ConfigKey::IpfsGateway      -> String (HTTP gateway URL)
 ConfigKey::MetadataBaseUri  -> String (base URI for token resolution)
 DataKey::MetadataVersion    -> MetadataVersion
 DataKey::MaxMetadataSize    -> u32 (default: 102400)
+DataKey::CollectionMetadata -> CollectionMetadata
 ```
 
 ### Storage Cost at Mint
@@ -518,11 +606,12 @@ DataKey::MaxMetadataSize    -> u32 (default: 102400)
 | Read | `ClipIdMinted(clip_id)` | persistent | dedup check |
 | **Write** | `Token(token_id)` | persistent | owner + clip_id |
 | **Write** | `Metadata(token_id)` | persistent | URI |
-| **Write** | `Royalty(token_id)` | persistent | royalty config |
+| **Write** | `CreatorMetadata(token_id)` | persistent | creator info |
+| **Write** | `RoyaltyMetadata(token_id)` | persistent | royalty config |
 | **Write** | `ClipIdMinted(clip_id)` | persistent | reverse index |
 | **Write** | `NextTokenId` | instance | increment counter |
 
-**Total persistent writes per mint: 4**  
+**Total persistent writes per mint: 5**  
 **Total instance writes per mint: 1**
 
 ---
@@ -581,6 +670,9 @@ let max = get_max_metadata_size(env);  // u32, defaults to 102400
 | `Error::MetadataAlreadyUpdated` | `update_policy.rs` | One-time update already used | Contact admin for override |
 | `Error::MetadataSizeTooLarge` | `metadata_size.rs` | URI exceeds 512 bytes | Use shorter URI or IPFS CID |
 | `Error::InvalidConfig` | `metadata_config.rs` | Max size is 0 or URI too large | Set valid max size |
+| `Error::InvalidCreator` | `metadata/types.rs` | Creator address empty or field too long | Provide a valid creator address |
+| `Error::InvalidRoyalty` | `metadata/types.rs` | Recipient empty or percentage > 10000 bps | Use a valid recipient and 0–10000 bps |
+| `Error::InvalidCollection` | `metadata/types.rs` | Name/symbol empty or banner URI unsupported | Provide valid collection fields |
 
 ---
 
@@ -602,7 +694,8 @@ clips_nft/src/
 ├── metadata.rs              # Legacy: serialization, validation, IPFS JSON gen
 ├── metadata/
 │   ├── mod.rs               # Module exports and documentation
-│   ├── types.rs             # Attribute, ClipMetadata, TokenMetadata, MetadataImage
+│   ├── types.rs             # Attribute, ClipMetadata, TokenMetadata, MetadataImage,
+│   │                        # CreatorMetadata, RoyaltyMetadata, CollectionMetadata
 │   ├── validation.rs        # URL, field, and attribute validation
 │   ├── storage.rs           # save, get, update, exists, remove
 │   ├── helpers.rs           # is_empty_string, has_duplicate_traits, filter_empty_attributes
