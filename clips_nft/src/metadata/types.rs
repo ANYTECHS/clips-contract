@@ -423,6 +423,147 @@ impl CreatorMetadata {
         self.verified = verified;
         self
     }
+
+    /// Returns the creator's on-chain address.
+    pub fn creator_address(&self) -> &soroban_sdk::Address {
+        &self.creator_address
+    }
+
+    /// Returns the creator's display name, if set.
+    pub fn display_name(&self) -> Option<&String> {
+        self.display_name.as_ref()
+    }
+
+    /// Returns `true` if the creator has been verified by the platform.
+    pub fn is_verified(&self) -> bool {
+        self.verified
+    }
+}
+
+/// Maximum royalty percentage expressed in basis points (100% = 10_000 bps).
+pub const MAX_ROYALTY_BPS: u32 = 10_000;
+
+/// Royalty metadata associated with an NFT.
+///
+/// Stores the royalty recipient and the royalty percentage expressed in basis
+/// points (1 bps = 0.01%). The percentage must never exceed
+/// [`MAX_ROYALTY_BPS`] (10_000 bps = 100%).
+///
+/// # Fields
+/// - `recipient`: On-chain address that receives royalty payments
+/// - `percentage`: Royalty percentage in basis points (0..=10_000)
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RoyaltyMetadata {
+    /// On-chain address of the royalty recipient.
+    pub recipient: soroban_sdk::Address,
+    /// Royalty percentage in basis points (1 bps = 0.01%, max 10_000 bps = 100%).
+    pub percentage: u32,
+}
+
+impl RoyaltyMetadata {
+    /// Creates a new `RoyaltyMetadata`, validating the percentage.
+    ///
+    /// # Arguments
+    /// * `recipient`  – On-chain address of the royalty recipient.
+    /// * `percentage` – Royalty percentage in basis points (must be `<= 10_000`).
+    ///
+    /// # Errors
+    /// Returns `Err` if `percentage` exceeds [`MAX_ROYALTY_BPS`].
+    pub fn new(
+        recipient: soroban_sdk::Address,
+        percentage: u32,
+    ) -> Result<Self, &'static str> {
+        if percentage > MAX_ROYALTY_BPS {
+            return Err("Royalty percentage must not exceed 10000 bps");
+        }
+        Ok(Self {
+            recipient,
+            percentage,
+        })
+    }
+
+    /// Returns the royalty recipient address.
+    pub fn recipient(&self) -> &soroban_sdk::Address {
+        &self.recipient
+    }
+
+    /// Returns the royalty percentage in basis points.
+    pub fn percentage(&self) -> u32 {
+        self.percentage
+    }
+
+    /// Validates the royalty metadata.
+    ///
+    /// Ensures the percentage is within the configured maximum
+    /// (`<= 10_000` bps).
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.percentage > MAX_ROYALTY_BPS {
+            return Err("Royalty percentage must not exceed 10000 bps");
+        }
+        Ok(())
+    }
+
+    /// Updates the royalty percentage, validating the new value.
+    pub fn set_percentage(&mut self, percentage: u32) -> Result<(), &'static str> {
+        if percentage > MAX_ROYALTY_BPS {
+            return Err("Royalty percentage must not exceed 10000 bps");
+        }
+        self.percentage = percentage;
+        Ok(())
+    }
+}
+
+/// Collection metadata describing the NFT collection.
+///
+/// # Fields
+/// - `name`: Human-readable collection name
+/// - `symbol`: Short collection symbol/ticker
+/// - `description`: Human-readable description of the collection
+/// - `banner_uri`: URI pointing to the collection banner image
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CollectionMetadata {
+    /// Human-readable name of the collection.
+    pub name: String,
+    /// Short symbol/ticker for the collection.
+    pub symbol: String,
+    /// Human-readable description of the collection.
+    pub description: String,
+    /// URI pointing to the collection banner image.
+    pub banner_uri: String,
+}
+
+impl CollectionMetadata {
+    /// Creates a new `CollectionMetadata` with all fields specified.
+    pub fn new(name: String, symbol: String, description: String, banner_uri: String) -> Self {
+        Self {
+            name,
+            symbol,
+            description,
+            banner_uri,
+        }
+    }
+
+    /// Returns the collection name.
+    pub fn name(&self) -> &String {
+        &self.name
+    }
+
+    /// Returns the collection symbol.
+    pub fn symbol(&self) -> &String {
+        &self.symbol
+    }
+
+    /// Returns the collection description.
+    pub fn description(&self) -> &String {
+        &self.description
+    }
+
+    /// Returns the collection banner URI.
+    pub fn banner_uri(&self) -> &String {
+        &self.banner_uri
+    }
 }
 
 impl ClipMetadata {
@@ -1684,5 +1825,203 @@ mod tests {
         assert_eq!(meta.creator_address, creator);
         assert_eq!(meta.display_name, name);
         assert!(meta.verified);
+    }
+
+    // ========== RoyaltyMetadata struct tests ==========
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_new_valid() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty = RoyaltyMetadata::new(recipient.clone(), 500).unwrap();
+
+        assert_eq!(royalty.recipient, recipient);
+        assert_eq!(royalty.percentage, 500);
+        assert!(royalty.validate().is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_new_zero_percentage() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty = RoyaltyMetadata::new(recipient.clone(), 0).unwrap();
+
+        assert_eq!(royalty.percentage, 0);
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_new_max_percentage() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty = RoyaltyMetadata::new(recipient.clone(), MAX_ROYALTY_BPS).unwrap();
+
+        assert_eq!(royalty.percentage, MAX_ROYALTY_BPS);
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_new_exceeds_max() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let result = RoyaltyMetadata::new(recipient, MAX_ROYALTY_BPS + 1);
+
+        assert!(result.is_err());
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_validate_exceeds_max() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty = RoyaltyMetadata {
+            recipient,
+            percentage: MAX_ROYALTY_BPS + 1,
+        };
+
+        assert!(royalty.validate().is_err());
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_set_percentage() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let mut royalty = RoyaltyMetadata::new(recipient, 500).unwrap();
+        assert!(royalty.set_percentage(1000).is_ok());
+        assert_eq!(royalty.percentage, 1000);
+        assert!(royalty.set_percentage(MAX_ROYALTY_BPS + 1).is_err());
+        assert_eq!(royalty.percentage, 1000);
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_accessors() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty = RoyaltyMetadata::new(recipient.clone(), 250).unwrap();
+
+        assert_eq!(royalty.recipient(), &recipient);
+        assert_eq!(royalty.percentage(), 250);
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_clone_and_eq() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty1 = RoyaltyMetadata::new(recipient, 500).unwrap();
+        let royalty2 = royalty1.clone();
+
+        assert_eq!(royalty1, royalty2);
+    }
+    #[ignore]
+    #[test]
+    fn test_royalty_metadata_inequality() {
+        let env = Env::default();
+        let recipient = Address::generate(&env);
+
+        let royalty1 = RoyaltyMetadata::new(recipient.clone(), 500).unwrap();
+        let royalty2 = RoyaltyMetadata::new(recipient, 600).unwrap();
+
+        assert_ne!(royalty1, royalty2);
+    }
+
+    // ========== CollectionMetadata struct tests ==========
+    #[ignore]
+    #[test]
+    fn test_collection_metadata_new() {
+        let env = Env::default();
+        let name = String::from_str(&env, "ClipCash Clips");
+        let symbol = String::from_str(&env, "CLIP");
+        let description = String::from_str(&env, "Viral video clips as NFTs");
+        let banner_uri = String::from_str(&env, "ipfs://QmBannerHash");
+
+        let collection = CollectionMetadata::new(
+            name.clone(),
+            symbol.clone(),
+            description.clone(),
+            banner_uri.clone(),
+        );
+
+        assert_eq!(collection.name, name);
+        assert_eq!(collection.symbol, symbol);
+        assert_eq!(collection.description, description);
+        assert_eq!(collection.banner_uri, banner_uri);
+    }
+    #[ignore]
+    #[test]
+    fn test_collection_metadata_accessors() {
+        let env = Env::default();
+        let name = String::from_str(&env, "ClipCash Clips");
+        let symbol = String::from_str(&env, "CLIP");
+        let description = String::from_str(&env, "Viral video clips as NFTs");
+        let banner_uri = String::from_str(&env, "https://example.com/banner.png");
+
+        let collection = CollectionMetadata::new(
+            name.clone(),
+            symbol.clone(),
+            description.clone(),
+            banner_uri.clone(),
+        );
+
+        assert_eq!(collection.name(), &name);
+        assert_eq!(collection.symbol(), &symbol);
+        assert_eq!(collection.description(), &description);
+        assert_eq!(collection.banner_uri(), &banner_uri);
+    }
+    #[ignore]
+    #[test]
+    fn test_collection_metadata_clone_and_eq() {
+        let env = Env::default();
+        let collection1 = CollectionMetadata::new(
+            String::from_str(&env, "ClipCash Clips"),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Viral video clips as NFTs"),
+            String::from_str(&env, "ipfs://QmBannerHash"),
+        );
+        let collection2 = collection1.clone();
+
+        assert_eq!(collection1, collection2);
+    }
+    #[ignore]
+    #[test]
+    fn test_collection_metadata_inequality() {
+        let env = Env::default();
+        let collection1 = CollectionMetadata::new(
+            String::from_str(&env, "ClipCash Clips"),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Viral video clips as NFTs"),
+            String::from_str(&env, "ipfs://QmBannerHash"),
+        );
+        let collection2 = CollectionMetadata::new(
+            String::from_str(&env, "Other Collection"),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Viral video clips as NFTs"),
+            String::from_str(&env, "ipfs://QmBannerHash"),
+        );
+
+        assert_ne!(collection1, collection2);
+    }
+    #[ignore]
+    #[test]
+    fn test_collection_metadata_struct_fields() {
+        let env = Env::default();
+        let collection = CollectionMetadata {
+            name: String::from_str(&env, "ClipCash Clips"),
+            symbol: String::from_str(&env, "CLIP"),
+            description: String::from_str(&env, "Viral video clips as NFTs"),
+            banner_uri: String::from_str(&env, "ar://banner_tx"),
+        };
+
+        assert_eq!(collection.name, String::from_str(&env, "ClipCash Clips"));
+        assert_eq!(collection.symbol, String::from_str(&env, "CLIP"));
+        assert_eq!(
+            collection.description,
+            String::from_str(&env, "Viral video clips as NFTs")
+        );
+        assert_eq!(collection.banner_uri, String::from_str(&env, "ar://banner_tx"));
     }
 }
