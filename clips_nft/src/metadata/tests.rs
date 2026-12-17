@@ -19,7 +19,6 @@ use crate::metadata::{
 use crate::social_platform::SocialPlatform;
 
 // ========== Struct Creation Tests ==========
-#[ignore]
 #[test]
 fn test_attribute_creation() {
     let env = Env::default();
@@ -31,7 +30,67 @@ fn test_attribute_creation() {
     assert_eq!(attr.trait_type, String::from_str(&env, "rarity"));
     assert_eq!(attr.value, String::from_str(&env, "legendary"));
 }
-#[ignore]
+#[test]
+fn test_metadata_attribute_creation() {
+    let env = Env::default();
+    let attr = MetadataAttribute {
+        trait_type: String::from_str(&env, "rarity"),
+        value: String::from_str(&env, "legendary"),
+        display_type: None,
+    };
+    assert_eq!(attr.trait_type, String::from_str(&env, "rarity"));
+    assert_eq!(attr.value, String::from_str(&env, "legendary"));
+    assert_eq!(attr.display_type, None);
+}
+#[test]
+fn test_metadata_attribute_display_type_variants() {
+    let env = Env::default();
+    let number_attr = MetadataAttribute {
+        trait_type: String::from_str(&env, "duration"),
+        value: String::from_str(&env, "42"),
+        display_type: Some(String::from_str(&env, "number")),
+    };
+    assert_eq!(
+        number_attr.display_type,
+        Some(String::from_str(&env, "number"))
+    );
+
+    let boost_attr = MetadataAttribute {
+        trait_type: String::from_str(&env, "boost"),
+        value: String::from_str(&env, "1.5"),
+        display_type: Some(String::from_str(&env, "boost_number")),
+    };
+    assert_eq!(
+        boost_attr.display_type,
+        Some(String::from_str(&env, "boost_number"))
+    );
+
+    let date_attr = MetadataAttribute {
+        trait_type: String::from_str(&env, "created"),
+        value: String::from_str(&env, "2024-01-01"),
+        display_type: Some(String::from_str(&env, "date")),
+    };
+    assert_eq!(
+        date_attr.display_type,
+        Some(String::from_str(&env, "date"))
+    );
+}
+#[test]
+fn test_metadata_attribute_serialization_round_trip() {
+    let env = Env::default();
+    let attr = MetadataAttribute {
+        trait_type: String::from_str(&env, "rarity"),
+        value: String::from_str(&env, "legendary"),
+        display_type: Some(String::from_str(&env, "string")),
+    };
+
+    let serialized = attr.clone().try_into_val(&env).unwrap();
+    let deserialized: MetadataAttribute = serialized.try_into_val(&env).unwrap();
+
+    assert_eq!(deserialized.trait_type, attr.trait_type);
+    assert_eq!(deserialized.value, attr.value);
+    assert_eq!(deserialized.display_type, attr.display_type);
+}
 #[test]
 fn test_clip_metadata_new_minimal() {
     let env = Env::default();
@@ -400,7 +459,6 @@ fn test_remove_metadata() {
 }
 
 // ========== Serialization Tests ==========
-#[ignore]
 #[test]
 fn test_attribute_serialization() {
     let env = Env::default();
@@ -414,7 +472,22 @@ fn test_attribute_serialization() {
     assert_eq!(attr.trait_type, String::from_str(&env, "rarity"));
     assert_eq!(attr.value, String::from_str(&env, "legendary"));
 }
-#[ignore]
+#[test]
+fn test_attribute_serialization_round_trip() {
+    let env = Env::default();
+    let attr = Attribute {
+        trait_type: String::from_str(&env, "rarity"),
+        value: String::from_str(&env, "legendary"),
+        display_type: Some(String::from_str(&env, "string")),
+    };
+
+    let serialized = attr.clone().try_into_val(&env).unwrap();
+    let deserialized: Attribute = serialized.try_into_val(&env).unwrap();
+
+    assert_eq!(deserialized.trait_type, attr.trait_type);
+    assert_eq!(deserialized.value, attr.value);
+    assert_eq!(deserialized.display_type, attr.display_type);
+}
 #[test]
 fn test_clip_metadata_serialization() {
     let env = Env::default();
@@ -428,6 +501,43 @@ fn test_clip_metadata_serialization() {
     );
     assert_eq!(metadata.image, None);
     assert_eq!(metadata.attributes.len(), 0);
+}
+#[test]
+fn test_clip_metadata_serialization_round_trip() {
+    let env = Env::default();
+    let mut attributes = Vec::new(&env);
+    attributes.push_back(Attribute {
+        trait_type: String::from_str(&env, "rarity"),
+        value: String::from_str(&env, "legendary"),
+        display_type: Some(String::from_str(&env, "string")),
+    });
+
+    let metadata = ClipMetadata::with_full_data(
+        &env,
+        12345,
+        SocialPlatform::TikTok,
+        String::from_str(&env, "ipfs://QmHash"),
+        Some(String::from_str(&env, "https://example.com/image.jpg")),
+        Some(String::from_str(&env, "ipfs://QmVideo")),
+        Some(String::from_str(&env, "Test description")),
+        Some(String::from_str(&env, "https://example.com")),
+        attributes,
+    );
+
+    let serialized = metadata.clone().try_into_val(&env).unwrap();
+    let deserialized: ClipMetadata = serialized.try_into_val(&env).unwrap();
+
+    assert_eq!(deserialized.clip_id, metadata.clip_id);
+    assert_eq!(deserialized.metadata_uri, metadata.metadata_uri);
+    assert_eq!(deserialized.image, metadata.image);
+    assert_eq!(deserialized.animation_url, metadata.animation_url);
+    assert_eq!(deserialized.description, metadata.description);
+    assert_eq!(deserialized.external_url, metadata.external_url);
+    assert_eq!(deserialized.attributes.len(), 1);
+    assert_eq!(
+        deserialized.attributes.get(0).unwrap().trait_type,
+        String::from_str(&env, "rarity")
+    );
 }
 
 // ========== URI Generation Tests ==========
