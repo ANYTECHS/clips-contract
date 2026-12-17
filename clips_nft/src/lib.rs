@@ -182,6 +182,8 @@ pub use error_infrastructure::InitializationError as InitError;
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
+pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
+pub use crate::metadata::{MetadataAttribute, MetadataAttributeDisplayType};
 pub use crate::metadata::{
     Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
     TokenMetadata,
@@ -327,6 +329,9 @@ pub mod storage_errors;
 pub use storage_errors::StorageErrorKind;
 pub mod storage_guard;
 pub mod storage_serializer;
+pub use storage_serializer::{
+    deserialize_struct, serialize_struct, StorageSerializer,
+};
 pub mod storage_validator;
 pub mod token_counter_storage;
 pub mod token_metadata_storage;
@@ -609,6 +614,15 @@ pub mod validation_helpers;
 pub mod storage_constants;
 /// Alias for [`CONTRACT_VERSION`]; retained for backward compatibility.
 pub use storage_constants::CONTRACT_VERSION as VERSION;
+pub use storage_constants::{
+    DEFAULT_NEXT_BATCH_ID, KEY_PREFIX_APPROVAL, KEY_PREFIX_BATCH, KEY_PREFIX_BLACKLIST,
+    KEY_PREFIX_CLIP_ID, KEY_PREFIX_COLLECTION, KEY_PREFIX_CONFIG, KEY_PREFIX_CREATOR,
+    KEY_PREFIX_FROZEN, KEY_PREFIX_LISTING, KEY_PREFIX_MEDIA_URI, KEY_PREFIX_METADATA,
+    KEY_PREFIX_MINTER, KEY_PREFIX_NONCE, KEY_PREFIX_OFFER, KEY_PREFIX_OPERATOR,
+    KEY_PREFIX_OWNER, KEY_PREFIX_PAUSE, KEY_PREFIX_ROYALTY, KEY_PREFIX_SIGNATURE,
+    KEY_PREFIX_TOKEN, KEY_PREFIX_TOKEN_URI, KEY_PREFIX_TREASURY, KEY_PREFIX_WALLET_INDEX,
+    MAX_BATCH_SIZE, MAX_METADATA_SIZE, MAX_URI_LENGTH,
+};
 
 // ─── Domain / feature modules ─────────────────────────────────────────────────
 pub mod clip_info_metadata;

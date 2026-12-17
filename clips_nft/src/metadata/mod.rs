@@ -43,6 +43,7 @@ pub mod validation;
 
 // Re-export public types
 pub use types::{
+    Attribute, ClipMetadata, CreatorMetadata, MetadataAttribute, MetadataImage, TokenMetadata,
     Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
     TokenMetadata,
 };

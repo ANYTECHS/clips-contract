@@ -210,7 +210,6 @@ mod tests {
     }
 
     // ── deserialize_metadata ─────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn deserialize_metadata_empty_fails_corrupted() {
         with_contract(|env| {
@@ -221,14 +220,12 @@ mod tests {
             assert_eq!(deserialize_metadata(env, 1), Err(Error::CorruptedStorage));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_metadata_missing_returns_not_found() {
         with_contract(|env| {
             assert_eq!(deserialize_metadata(env, 55), Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_metadata_valid_uri_returns_ok() {
         with_contract(|env| {
@@ -241,7 +238,6 @@ mod tests {
     }
 
     // ── deserialize_royalty ──────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn deserialize_royalty_corrupted_when_bps_too_high() {
         with_contract(|env| {
@@ -262,14 +258,12 @@ mod tests {
             assert_eq!(deserialize_royalty(env, 3), Err(Error::CorruptedStorage));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_royalty_missing_returns_not_found() {
         with_contract(|env| {
             assert_eq!(deserialize_royalty(env, 99), Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_royalty_valid_returns_ok() {
         with_contract(|env| {
@@ -292,7 +286,6 @@ mod tests {
     }
 
     // ── deserialize_token ────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn deserialize_token_missing_returns_not_found() {
         with_contract(|env| {
@@ -302,7 +295,6 @@ mod tests {
             ));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_token_valid_returns_ok() {
         with_contract(|env| {
@@ -319,14 +311,12 @@ mod tests {
     }
 
     // ── deserialize_owner ────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn deserialize_owner_missing_returns_not_found() {
         with_contract(|env| {
             assert_eq!(deserialize_owner(env, 200), Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_owner_valid_returns_ok() {
         with_contract(|env| {
@@ -339,14 +329,12 @@ mod tests {
     }
 
     // ── deserialize_clip_id ──────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn deserialize_clip_id_missing_returns_not_found() {
         with_contract(|env| {
             assert_eq!(deserialize_clip_id(env, 300), Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_clip_id_valid_returns_ok() {
         with_contract(|env| {
@@ -359,7 +347,6 @@ mod tests {
     }
 
     // ── deserialize_token_uri ────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn deserialize_token_uri_empty_fails_corrupted() {
         with_contract(|env| {
@@ -373,14 +360,12 @@ mod tests {
             );
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_token_uri_missing_returns_not_found() {
         with_contract(|env| {
             assert_eq!(deserialize_token_uri(env, 400), Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn deserialize_token_uri_valid_returns_ok() {
         with_contract(|env| {
@@ -393,7 +378,6 @@ mod tests {
     }
 
     // ── require_persistent helper ────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn require_persistent_absent_returns_token_not_found() {
         with_contract(|env| {
@@ -402,7 +386,6 @@ mod tests {
             assert_eq!(result, Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn require_persistent_present_returns_value() {
         with_contract(|env| {

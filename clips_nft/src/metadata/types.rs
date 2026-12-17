@@ -37,7 +37,7 @@ use crate::social_platform::SocialPlatform;
 /// ```
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Attribute {
+pub struct MetadataAttribute {
     /// The name/type of the attribute (e.g., "Background", "Rarity")
     pub trait_type: String,
     /// The value of the attribute (e.g., "Blue", "Legendary")
@@ -47,7 +47,15 @@ pub struct Attribute {
     pub display_type: Option<String>,
 }
 
-impl Attribute {
+/// Backwards-compatible alias for [`MetadataAttribute`].
+///
+/// Existing code that refers to `Attribute` continues to work unchanged; the
+/// alias resolves to the same `#[contracttype]` struct, so serialization
+/// round-trips are identical.
+pub type Attribute = MetadataAttribute;
+
+impl MetadataAttribute {
+=======
     /// Creates a plain string `Attribute` with no `display_type`.
     ///
     /// Use this when the value should be rendered as a raw string by marketplaces
