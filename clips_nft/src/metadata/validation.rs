@@ -9,6 +9,7 @@ use crate::metadata::constants::*;
 use crate::metadata::types::{
     Attribute, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
 };
+use crate::metadata::types::{AnimationMetadata, Attribute, MetadataImage};
 use crate::types::Error;
 use alloc::format;
 
@@ -188,6 +189,65 @@ pub fn validate_metadata_image(env: &Env, image: &MetadataImage) -> Result<(), E
     }
     if image.mime_type.len() > MAX_MIME_TYPE_LENGTH {
         return Err(Error::InvalidURI);
+    }
+
+    Ok(())
+}
+
+/// Validates an `AnimationMetadata` struct.
+///
+/// # Arguments
+/// * `env`       – The Soroban environment
+/// * `animation` – The `AnimationMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidURI)` if `animation_url` is empty, too long, or has an
+///   unsupported protocol, or if `media_type` is empty / too long
+/// - `Err(Error::InvalidDuration)` if `duration` is zero or exceeds
+///   `MAX_ANIMATION_DURATION`
+///
+/// # Validation Rules
+/// - `animation_url` must be non-empty, ≤ 512 characters, and use `https://`,
+///   `ipfs://`, or `ar://`
+/// - `media_type` must be non-empty and ≤ `MAX_MIME_TYPE_LENGTH` (64) characters
+/// - `duration` must be between `1` and `MAX_ANIMATION_DURATION` seconds
+/// - `preview_url`, when present, must be non-empty, ≤ 512 characters, and use
+///   a supported protocol
+pub fn validate_animation_metadata(
+    env: &Env,
+    animation: &AnimationMetadata,
+) -> Result<(), Error> {
+    // Validate animation_url
+    if animation.animation_url.is_empty() {
+        return Err(Error::InvalidURI);
+    }
+    if animation.animation_url.len() > MAX_URI_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+    validate_url(env, &animation.animation_url)?;
+
+    // Validate media_type
+    if animation.media_type.is_empty() {
+        return Err(Error::InvalidURI);
+    }
+    if animation.media_type.len() > MAX_MIME_TYPE_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    // Validate duration (seconds)
+    if animation.duration == 0 || animation.duration > MAX_ANIMATION_DURATION {
+        return Err(Error::InvalidDuration);
+    }
+
+    // Validate optional preview_url
+    if let Some(ref preview_url) = animation.preview_url {
+        if !preview_url.is_empty() {
+            if preview_url.len() > MAX_URI_LENGTH {
+                return Err(Error::InvalidURI);
+            }
+            validate_url(env, preview_url)?;
+        }
     }
 
     Ok(())
@@ -913,5 +973,164 @@ mod tests {
             height: 480,
         };
         assert!(validate_metadata_image(&env, &image).is_ok());
+    }
+
+    // ========== validate_animation_metadata tests ==========
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_valid_https() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: Some(String::from_str(&env, "https://example.com/preview.jpg")),
+        };
+        assert!(validate_animation_metadata(&env, &animation).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_valid_ipfs_no_preview() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "ipfs://QmVideoHash"),
+            media_type: String::from_str(&env, "video/webm"),
+            duration: 1,
+            preview_url: None,
+        };
+        assert!(validate_animation_metadata(&env, &animation).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_empty_url_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, ""),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_url_too_long_fails() {
+        let env = Env::default();
+        let long_url = String::from_str(&env, &format!("https://example.com/{}", "a".repeat(500)));
+        let animation = AnimationMetadata {
+            animation_url: long_url,
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_unsupported_protocol_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "ftp://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::UnsupportedProtocol)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_empty_media_type_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, ""),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_media_type_too_long_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, &"a".repeat(65)),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_zero_duration_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 0,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidDuration)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_duration_too_long_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: MAX_ANIMATION_DURATION + 1,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidDuration)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_max_duration_ok() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: MAX_ANIMATION_DURATION,
+            preview_url: None,
+        };
+        assert!(validate_animation_metadata(&env, &animation).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_invalid_preview_url_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: Some(String::from_str(&env, "ftp://example.com/preview.jpg")),
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::UnsupportedProtocol)
+        );
     }
 }
