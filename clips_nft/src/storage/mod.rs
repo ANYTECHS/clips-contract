@@ -11,7 +11,7 @@
 //! | [`config`]        | #1153  | [`Config`] getter / setter / validator            |
 //! | [`owner`]         | #1154  | Contract owner address (save / read / update)     |
 //! | [`administrator`] | #1155  | Multi-admin set (add / remove / check)            |
-//! | [`errors`]        | #1151  | Storage-layer error definitions                   |
+//! | [`errors`]        | #1560  | Storage-layer error definitions                   |
 //!
 //! # Re-exports
 //!
@@ -36,8 +36,10 @@ pub use owner::{get_owner, save_owner, update_owner};
 // Administrator helpers (issue #1155)
 pub use administrator::{add_admin, is_admin, remove_admin};
 
-// Storage-layer error type
-pub use errors::StorageError;
+// Storage-layer error type and helper constructors (issue #1560)
+pub use errors::{
+    duplicate_record, invalid_storage_key, storage_conflict, storage_not_found, StorageError,
+};
 
 // Storage key enum
 pub use keys::StorageKey;

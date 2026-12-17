@@ -52,6 +52,15 @@ pub fn validate_url(_env: &Env, url: &String) -> Result<(), Error> {
         return Err(Error::UnsupportedProtocol);
     }
 
+    // Reject URLs that contain only the protocol prefix (no host/path).
+    let has_content = SUPPORTED_PROTOCOLS.iter().any(|protocol| {
+        url_str.starts_with(protocol) && url_str.len() > protocol.len()
+    });
+
+    if !has_content {
+        return Err(Error::MalformedUrl);
+    }
+
     Ok(())
 }
 
@@ -74,7 +83,7 @@ pub fn validate_metadata_uri(env: &Env, uri: &String) -> Result<(), Error> {
         return Err(Error::InvalidURI);
     }
 
-    validate_url(env, uri)
+    validate_url(env, uri).map_err(|_| Error::InvalidURI)
 }
 
 /// Validates an image URL (optional field).
@@ -484,8 +493,22 @@ mod tests {
     #[test]
     fn test_validate_metadata_uri_max_length_ok() {
         let env = Env::default();
-        let max_uri = String::from_str(&env, &"a".repeat(512));
+        let max_uri = String::from_str(&env, &format!("https://{}", "a".repeat(504)));
         assert!(validate_metadata_uri(&env, &max_uri).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_url_protocol_only_fails() {
+        let env = Env::default();
+        let url = String::from_str(&env, "https://");
+        assert_eq!(validate_url(&env, &url), Err(Error::MalformedUrl));
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_metadata_uri_protocol_only_fails() {
+        let env = Env::default();
+        let uri = String::from_str(&env, "ipfs://");
+        assert_eq!(validate_metadata_uri(&env, &uri), Err(Error::InvalidURI));
     }
     #[ignore]
     #[test]
@@ -534,6 +557,13 @@ mod tests {
         let image = Some(String::from_str(&env, ""));
         assert!(validate_image_url(&env, &image).is_ok());
     }
+    #[ignore]
+    #[test]
+    fn test_validate_image_url_malformed_protocol_only_fails() {
+        let env = Env::default();
+        let image = Some(String::from_str(&env, "https://"));
+        assert_eq!(validate_image_url(&env, &image), Err(Error::MalformedUrl));
+    }
 
     // ========== validate_animation_url tests ==========
     #[ignore]
@@ -567,6 +597,13 @@ mod tests {
         let anim = Some(long_url);
         assert_eq!(validate_animation_url(&env, &anim), Err(Error::InvalidURI));
     }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_url_empty_string_ok() {
+        let env = Env::default();
+        let anim = Some(String::from_str(&env, ""));
+        assert!(validate_animation_url(&env, &anim).is_ok());
+    }
 
     // ========== validate_external_url tests ==========
     #[ignore]
@@ -599,6 +636,13 @@ mod tests {
         let long_url = String::from_str(&env, &format!("https://example.com/{}", "a".repeat(500)));
         let ext = Some(long_url);
         assert_eq!(validate_external_url(&env, &ext), Err(Error::InvalidURI));
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_external_url_empty_string_ok() {
+        let env = Env::default();
+        let ext = Some(String::from_str(&env, ""));
+        assert!(validate_external_url(&env, &ext).is_ok());
     }
 
     // ========== validate_description tests ==========
@@ -930,7 +974,10 @@ mod tests {
             width: 640,
             height: 480,
         };
-        assert!(validate_metadata_image(&env, &image).is_err());
+        assert_eq!(
+            validate_metadata_image(&env, &image),
+            Err(Error::UnsupportedProtocol)
+        );
     }
     #[ignore]
     #[test]

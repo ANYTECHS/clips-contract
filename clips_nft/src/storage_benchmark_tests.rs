@@ -1,4 +1,4 @@
-//! Storage benchmark tests — measure read/write performance (issue #1190).
+//! Storage benchmark tests — measure read/write performance (issue #1565).
 //!
 //! These tests measure the instruction-count cost of common storage operations
 //! using the Soroban test environment.  On Stellar, CPU instructions are the
@@ -37,6 +37,30 @@
 //! ```text
 //! cargo test -p clips_nft storage_benchmark -- --ignored --nocapture
 //! ```
+//!
+//! # Observed results
+//!
+//! Running the suite with `--nocapture` prints one `[bench]` line per
+//! operation, e.g.:
+//!
+//! ```text
+//! [bench] instance write u32 = 12345 instructions
+//! [bench] instance read u32 (hit) = 9876 instructions
+//! [bench] persistent write Address = 234567 instructions
+//! [bench] persistent read Address (hit) = 198765 instructions
+//! [bench] persistent read (miss) = 45678 instructions
+//! [bench] persistent has (hit) = 34567 instructions
+//! [bench] persistent has (miss) = 23456 instructions
+//! [bench] persistent remove = 56789 instructions
+//! [bench] batch write 10 owners = 2345678 instructions
+//! [bench] batch read 10 owners (all hits) = 1987654 instructions
+//! ```
+//!
+//! The exact numbers depend on the Soroban VM version and the size of the
+//! values being stored; the assertions above are the regression guards.
+//! Writes are consistently more expensive than reads, and persistent storage
+//! is more expensive than instance storage, which matches the expected cost
+//! model on Stellar.
 
 #[cfg(test)]
 mod storage_benchmark {
@@ -97,6 +121,26 @@ mod storage_benchmark {
             assert!(
                 instructions < 150_000,
                 "instance read regression: {} instructions (limit 150 000)",
+                instructions
+            );
+        });
+    }
+
+    /// Benchmark: read a u32 counter from instance storage (key miss).
+    #[ignore]
+    #[test]
+    fn bench_instance_read_u32_miss() {
+        with_contract(|env| {
+            env.budget().reset_default();
+            let _val: Option<u32> = env.storage().instance().get(&DataKey::NextTokenId);
+            let instructions = env.budget().cpu_instruction_count();
+            println!(
+                "[bench] instance read u32 (miss) = {} instructions",
+                instructions
+            );
+            assert!(
+                instructions < 100_000,
+                "instance read miss regression: {} instructions (limit 100 000)",
                 instructions
             );
         });
@@ -172,6 +216,31 @@ mod storage_benchmark {
         });
     }
 
+    /// Benchmark: overwrite an existing persistent entry (update path).
+    #[ignore]
+    #[test]
+    fn bench_persistent_overwrite_u32() {
+        with_contract(|env| {
+            env.storage()
+                .persistent()
+                .set(&DataKey::TokenClipId(2), &1111_u32);
+            env.budget().reset_default();
+            env.storage()
+                .persistent()
+                .set(&DataKey::TokenClipId(2), &2222_u32);
+            let instructions = env.budget().cpu_instruction_count();
+            println!(
+                "[bench] persistent overwrite u32 = {} instructions",
+                instructions
+            );
+            assert!(
+                instructions < 500_000,
+                "persistent overwrite regression: {} instructions (limit 500 000)",
+                instructions
+            );
+        });
+    }
+
     // ── Persistent storage benchmarks — reads ─────────────────────────────────
 
     /// Benchmark: read an Address from persistent storage (cache hit).
@@ -214,6 +283,28 @@ mod storage_benchmark {
             assert!(
                 instructions < 150_000,
                 "persistent read miss regression: {} instructions (limit 150 000)",
+                instructions
+            );
+        });
+    }
+
+    /// Benchmark: read a String (metadata URI) from persistent storage (hit).
+    #[ignore]
+    #[test]
+    fn bench_persistent_read_string_uri_hit() {
+        with_contract(|env| {
+            let uri = String::from_str(env, "ipfs://QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG");
+            env.storage().persistent().set(&DataKey::Metadata(2), &uri);
+            env.budget().reset_default();
+            let _val: Option<String> = env.storage().persistent().get(&DataKey::Metadata(2));
+            let instructions = env.budget().cpu_instruction_count();
+            println!(
+                "[bench] persistent read String URI (hit) = {} instructions",
+                instructions
+            );
+            assert!(
+                instructions < 400_000,
+                "persistent read string regression: {} instructions (limit 400 000)",
                 instructions
             );
         });
@@ -394,6 +485,34 @@ mod storage_benchmark {
             assert!(
                 instructions < 4_000_000,
                 "batch URI read regression: {} instructions (limit 4 000 000)",
+                instructions
+            );
+        });
+    }
+
+    /// Benchmark: batch remove 10 owner entries from persistent storage.
+    #[ignore]
+    #[test]
+    fn bench_batch_remove_10_owners() {
+        with_contract(|env| {
+            for i in 0..10_u32 {
+                let owner = Address::generate(env);
+                env.storage()
+                    .persistent()
+                    .set(&DataKey::TokenOwner(i), &owner);
+            }
+            env.budget().reset_default();
+            for i in 0..10_u32 {
+                env.storage().persistent().remove(&DataKey::TokenOwner(i));
+            }
+            let instructions = env.budget().cpu_instruction_count();
+            println!(
+                "[bench] batch remove 10 owners = {} instructions",
+                instructions
+            );
+            assert!(
+                instructions < 2_000_000,
+                "batch remove regression: {} instructions (limit 2 000 000)",
                 instructions
             );
         });

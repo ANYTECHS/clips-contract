@@ -54,6 +54,35 @@ pub enum MetadataError {
     /// that the contract does not recognize or support.
     UnsupportedVersion = 104,
 
+    /// Metadata was not found in storage.
+    ///
+    /// Returned when attempting to retrieve metadata for a token ID
+    /// that has no associated metadata stored.
+    MetadataNotFound = 105,
+
+    /// Metadata already exists in storage.
+    ///
+    /// Returned when attempting to store metadata for a token ID
+    /// that already has metadata associated with it.
+    MetadataAlreadyExists = 106,
+
+    /// Metadata field is invalid or malformed.
+    ///
+    /// Returned when a specific metadata field (such as name, description,
+    /// or attributes) fails validation.
+    InvalidField = 107,
+
+    /// Metadata attribute is invalid.
+    ///
+    /// Returned when an attribute entry is malformed, such as a missing
+    /// trait type or an invalid value representation.
+    InvalidAttribute = 108,
+
+    /// Metadata serialization or deserialization failed.
+    ///
+    /// Returned when metadata cannot be encoded or decoded, for example
+    /// due to corrupt or incompatible stored data.
+    SerializationError = 109,
     /// Creator metadata is invalid.
     ///
     /// Returned when creator information fails validation due to:
@@ -89,6 +118,21 @@ mod tests {
             MetadataError::MetadataTooLarge as u32,
             MetadataError::MissingImage as u32,
             MetadataError::UnsupportedVersion as u32,
+            MetadataError::MetadataNotFound as u32,
+            MetadataError::MetadataAlreadyExists as u32,
+            MetadataError::InvalidField as u32,
+            MetadataError::InvalidAttribute as u32,
+            MetadataError::SerializationError as u32,
+        ];
+
+        assert_eq!(errors.len(), 10, "All error codes should be unique");
+        for i in 0..errors.len() {
+            for j in (i + 1)..errors.len() {
+                assert_ne!(
+                    errors[i], errors[j],
+                    "Error codes at index {} and {} should be unique",
+                    i, j
+                );
             MetadataError::InvalidCreator as u32,
             MetadataError::InvalidRoyalty as u32,
             MetadataError::InvalidCollection as u32,
@@ -109,6 +153,11 @@ mod tests {
         assert_eq!(MetadataError::MetadataTooLarge as u32, 102);
         assert_eq!(MetadataError::MissingImage as u32, 103);
         assert_eq!(MetadataError::UnsupportedVersion as u32, 104);
+        assert_eq!(MetadataError::MetadataNotFound as u32, 105);
+        assert_eq!(MetadataError::MetadataAlreadyExists as u32, 106);
+        assert_eq!(MetadataError::InvalidField as u32, 107);
+        assert_eq!(MetadataError::InvalidAttribute as u32, 108);
+        assert_eq!(MetadataError::SerializationError as u32, 109);
         assert_eq!(MetadataError::InvalidCreator as u32, 105);
         assert_eq!(MetadataError::InvalidRoyalty as u32, 106);
         assert_eq!(MetadataError::InvalidCollection as u32, 107);
@@ -129,5 +178,27 @@ mod tests {
         );
         assert_ne!(MetadataError::InvalidMetadata, MetadataError::InvalidURI);
         assert!(MetadataError::InvalidURI < MetadataError::MetadataTooLarge);
+        assert!(MetadataError::MetadataNotFound < MetadataError::SerializationError);
+    }
+    #[ignore]
+    #[test]
+    fn test_errors_are_copyable() {
+        let error = MetadataError::MetadataNotFound;
+        let copied = error;
+        assert_eq!(error, copied);
+        assert_eq!(copied as u32, 105);
+    }
+    #[ignore]
+    #[test]
+    fn test_errors_are_ordered() {
+        let mut errors = [
+            MetadataError::SerializationError,
+            MetadataError::InvalidMetadata,
+            MetadataError::MetadataNotFound,
+        ];
+        errors.sort();
+        assert_eq!(errors[0], MetadataError::InvalidMetadata);
+        assert_eq!(errors[1], MetadataError::MetadataNotFound);
+        assert_eq!(errors[2], MetadataError::SerializationError);
     }
 }

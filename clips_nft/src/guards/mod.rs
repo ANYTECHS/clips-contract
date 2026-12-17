@@ -22,6 +22,15 @@
 //! - [`royalty`] — validate royalty configuration state
 //! - [`payment`] — detect duplicate or replayed payments
 //!
+//! ## Storage guards
+//! - [`storage_access`] — verify permissions before storage mutations and
+//!   return standardized storage errors (issue #1564)
+//!
+//! Storage access guards compose with the authorization guards above: run the
+//! caller/owner/admin checks first, then [`require_storage_mutation`] (or
+//! [`StorageAccessGuard`]) to confirm the caller may mutate the target storage
+//! entry. Failures surface the standardized storage errors from issue #1560.
+//!
 //! ## Composition
 //! - [`compose`] — combine multiple guards into sequential checks
 //!
@@ -111,6 +120,7 @@ pub mod owner;
 pub mod payment;
 pub mod purchase_state;
 pub mod royalty;
+pub mod storage_access;
 pub mod token_frozen;
 pub mod token_active;
 pub mod token_ownership;
@@ -139,6 +149,10 @@ pub use payment::{
 pub use purchase_state::{check_purchase_state, require_purchase_state};
 pub use royalty::{
     validate_royalty_recipient, validate_royalty_state, validate_royalty_within_maximum,
+};
+pub use storage_access::{
+    check_storage_access, require_storage_access, require_storage_mutation, StorageAccessGuard,
+    StorageOperation,
 };
 pub use token_frozen::{require_not_frozen, TokenFrozenGuard};
 pub use token_active::{check_token_active, require_token_active};
@@ -287,6 +301,12 @@ mod tests {
         let _ = require_owner;
         let _ = validate_royalty_state;
         let _ = detect_replay_payment;
+        // Storage access guard exports (issue #1564).
+        let _ = check_storage_access;
+        let _ = require_storage_access;
+        let _ = require_storage_mutation;
+        let _ = StorageAccessGuard;
+        let _ = StorageOperation::Write;
     }
 
     #[test]

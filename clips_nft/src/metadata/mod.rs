@@ -18,14 +18,25 @@
 //! - `validation.rs` - Metadata validation logic
 //! - `storage.rs` - Metadata storage operations
 //! - `helpers.rs` - Utility functions for metadata operations
+//! - `errors.rs` - Metadata error definitions
+//! - `constants.rs` - Metadata constants and limits
+//! - `metadata_builder.rs` - Builder utilities for constructing metadata
 //!
 //! ## Usage
 //!
 //! ```rust,ignore
-//! use crate::metadata::{ClipMetadata, validate_metadata_uri, save_metadata};
+//! use crate::metadata::{
+//!     ClipMetadata, ClipMetadataBuilder, MetadataError, validate_metadata_uri, save_metadata,
+//! };
 //!
 //! // Validate a metadata URL
 //! validate_metadata_uri(&env, &uri)?;
+//!
+//! // Build metadata using the builder
+//! let metadata = ClipMetadataBuilder::new()
+//!     .name("My Clip")
+//!     .description("A clip NFT")
+//!     .build();
 //!
 //! // Save metadata for a token
 //! save_metadata(&env, token_id, &uri);

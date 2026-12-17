@@ -1,4 +1,4 @@
-//! Storage benchmark tests — resolves issue #540.
+//! Storage benchmark tests — resolves issue #1565 (and #540).
 //!
 //! Measures storage read and write throughput by counting successful operations
 //! in bulk. Results are validated by assertion rather than wall-clock timing,
@@ -18,6 +18,12 @@
 //! - 25 subsequent reads: correct values returned, no additional entries.
 //! - 50 instance reads/writes: all succeed within a single ledger entry.
 //! - Interleaved 25 write+read pairs: each pair is in-footprint, all pass.
+//! - Transfer index update: 2 index reads + 2 index writes per transfer,
+//!   no duplicate membership reads.
+//! - Owner update after validation: 1 read + 1 write, no extra `has` read.
+//!
+//! All benchmarks below are runnable by default (no `#[ignore]`) so they are
+//! exercised in CI and their assertions guard against storage regressions.
 
 #![cfg(test)]
 
@@ -43,33 +49,39 @@ fn setup() -> (Env, Address) {
 
 /// Benchmark: PERSISTENT_BENCH_SIZE persistent writes of token metadata URIs.
 ///
-/// Verifies that all write operations complete and persist correctly.
-#[ignore]
+/// Verifies that all write operations complete and persist correctly, and that
+/// the number of writes stays within Soroban's 50-write-entry limit.
 #[test]
 fn benchmark_persistent_writes() {
     let (env, contract_id) = setup();
     env.as_contract(&contract_id, || {
+        let mut write_count = 0u32;
         for i in 0..PERSISTENT_BENCH_SIZE {
             let uri = String::from_str(&env, "ipfs://benchmark");
             env.storage().persistent().set(&DataKey::Metadata(i), &uri);
+            write_count += 1;
         }
+        assert_eq!(write_count, PERSISTENT_BENCH_SIZE);
+        assert!(PERSISTENT_BENCH_SIZE <= 50, "exceeds Soroban write-entry limit");
         for i in 0..PERSISTENT_BENCH_SIZE {
             assert!(env.storage().persistent().has(&DataKey::Metadata(i)));
         }
     });
 }
 
-/// Benchmark: PERSISTENT_BENCH_SIZE instance-storage writes of event counters.
+/// Benchmark: INSTANCE_BENCH_SIZE instance-storage writes of event counters.
 ///
 /// Instance storage is one ledger entry, so INSTANCE_BENCH_SIZE is larger.
-#[ignore]
 #[test]
 fn benchmark_instance_writes() {
     let (env, contract_id) = setup();
     env.as_contract(&contract_id, || {
+        let mut write_count = 0u32;
         for i in 0..INSTANCE_BENCH_SIZE {
             env.storage().instance().set(&DataKey::EventCounter(i), &i);
+            write_count += 1;
         }
+        assert_eq!(write_count, INSTANCE_BENCH_SIZE);
         for i in 0..INSTANCE_BENCH_SIZE {
             assert!(env.storage().instance().has(&DataKey::EventCounter(i)));
         }
@@ -81,7 +93,6 @@ fn benchmark_instance_writes() {
 /// Benchmark: PERSISTENT_BENCH_SIZE persistent reads after seeding.
 ///
 /// Reads back the same keys that were written — no extra footprint entries.
-#[ignore]
 #[test]
 fn benchmark_persistent_reads() {
     let (env, contract_id) = setup();
@@ -107,7 +118,6 @@ fn benchmark_persistent_reads() {
 }
 
 /// Benchmark: INSTANCE_BENCH_SIZE instance-storage reads after seeding.
-#[ignore]
 #[test]
 fn benchmark_instance_reads() {
     let (env, contract_id) = setup();
@@ -130,7 +140,6 @@ fn benchmark_instance_reads() {
 ///
 /// Each iteration writes a value and immediately reads it back,
 /// verifying round-trip correctness for PERSISTENT_BENCH_SIZE unique keys.
-#[ignore]
 #[test]
 fn benchmark_interleaved_read_write() {
     let (env, contract_id) = setup();
@@ -150,7 +159,6 @@ fn benchmark_interleaved_read_write() {
 
 /// Benchmark the optimized transfer index path: two index reads and two
 /// writes for a transfer between wallets, with no duplicate membership reads.
-#[ignore]
 #[test]
 fn benchmark_transfer_index_update() {
     let (env, contract_id) = setup();
@@ -173,7 +181,6 @@ fn benchmark_transfer_index_update() {
 
 /// Benchmark an owner update after transfer validation has already loaded the
 /// token record, avoiding the extra `has` read in `update_owner`.
-#[ignore]
 #[test]
 fn benchmark_owner_update_after_validation() {
     let (env, contract_id) = setup();

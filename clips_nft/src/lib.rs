@@ -322,12 +322,41 @@ pub mod royalty_storage;
 pub mod storage;
 pub mod storage_cleanup;
 pub mod storage_deserializer;
-/// Storage read/write performance benchmark tests (issue #1190).
+/// Storage read/write performance benchmark tests (issues #1190, #1565).
+///
+/// Measures storage read/write performance and documents the results.
 pub mod storage_benchmark_tests;
-/// Reusable storage-layer error definitions (issue #1185).
+/// Reusable storage-layer error definitions (issues #1185, #1560).
+///
+/// Provides `StorageNotFound`, `StorageConflict`, `InvalidStorageKey`, and
+/// `DuplicateRecord` errors for storage operations.
 pub mod storage_errors;
-pub use storage_errors::StorageErrorKind;
+pub use storage_errors::{
+    DuplicateRecord, InvalidStorageKey, StorageConflict, StorageError, StorageErrorKind,
+    StorageNotFound,
+};
+/// Storage access guard — reusable authorization checks before storage
+/// mutations (issue #1564).
+///
+/// Verifies permissions and returns storage errors on failure.
 pub mod storage_guard;
+pub use storage_guard::{
+    require_storage_admin, require_storage_auth, require_storage_write_auth,
+    verify_storage_permission,
+};
+<<<<<<< SEARCH
+// ─── Metadata types ───────────────────────────────────────────────────────────
+pub mod metadata;
+pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
+=======
+// ─── Metadata types (issue #1568) ─────────────────────────────────────────────
+/// Base metadata module — manages all NFT metadata structures, helpers, and
+/// validation logic (issue #1568).
+pub mod metadata;
+pub use crate::metadata::{
+    get_metadata, set_metadata, update_metadata, validate_metadata, Attribute, ClipMetadata,
+    CreatorMetadata, MetadataImage, MetadataValidationError, TokenMetadata,
+};
 pub mod storage_serializer;
 pub use storage_serializer::{
     deserialize_struct, serialize_struct, StorageSerializer,
