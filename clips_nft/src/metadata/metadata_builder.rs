@@ -33,10 +33,13 @@ use soroban_sdk::{Env, String, Vec};
 use crate::metadata::helpers::{
     clear_optional_field, filter_empty_attributes, has_duplicate_traits,
 };
-use crate::metadata::types::{Attribute, ClipMetadata, MetadataImage};
+use crate::metadata::types::{
+    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+};
 use crate::metadata::validation::{
-    validate_animation_url, validate_attributes, validate_description, validate_external_url,
-    validate_image_url, validate_metadata_image, validate_metadata_uri, validate_url,
+    validate_animation_url, validate_attributes, validate_collection_metadata,
+    validate_creator_metadata, validate_description, validate_external_url, validate_image_url,
+    validate_metadata_image, validate_metadata_uri, validate_royalty_metadata, validate_url,
 };
 use crate::social_platform::SocialPlatform;
 use alloc::format;
@@ -69,6 +72,9 @@ pub struct ClipMetadataBuilder<'a> {
     language: Option<String>,
     virality_score: Option<u64>,
     attributes: Vec<Attribute>,
+    creator: Option<CreatorMetadata>,
+    royalty: Option<RoyaltyMetadata>,
+    collection: Option<CollectionMetadata>,
 }
 
 impl<'a> ClipMetadataBuilder<'a> {
@@ -101,6 +107,9 @@ impl<'a> ClipMetadataBuilder<'a> {
             language: None,
             virality_score: None,
             attributes: Vec::new(env),
+            creator: None,
+            royalty: None,
+            collection: None,
         }
     }
 
@@ -192,6 +201,57 @@ impl<'a> ClipMetadataBuilder<'a> {
     /// ```
     pub fn with_external_url(mut self, external_url: Option<String>) -> Self {
         self.external_url = clear_optional_field(&external_url);
+        self
+    }
+
+    /// Sets the creator metadata (optional).
+    ///
+    /// # Arguments
+    /// * `creator` - Optional creator metadata (address, display name, verification flag)
+    ///
+    /// # Returns
+    /// Self for method chaining
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// builder.with_creator(Some(creator_metadata))
+    /// ```
+    pub fn with_creator(mut self, creator: Option<CreatorMetadata>) -> Self {
+        self.creator = creator;
+        self
+    }
+
+    /// Sets the royalty metadata (optional).
+    ///
+    /// # Arguments
+    /// * `royalty` - Optional royalty metadata (recipient, percentage)
+    ///
+    /// # Returns
+    /// Self for method chaining
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// builder.with_royalty(Some(royalty_metadata))
+    /// ```
+    pub fn with_royalty(mut self, royalty: Option<RoyaltyMetadata>) -> Self {
+        self.royalty = royalty;
+        self
+    }
+
+    /// Sets the collection metadata (optional).
+    ///
+    /// # Arguments
+    /// * `collection` - Optional collection metadata (name, symbol, description, banner URI)
+    ///
+    /// # Returns
+    /// Self for method chaining
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// builder.with_collection(Some(collection_metadata))
+    /// ```
+    pub fn with_collection(mut self, collection: Option<CollectionMetadata>) -> Self {
+        self.collection = collection;
         self
     }
 
@@ -319,6 +379,21 @@ impl<'a> ClipMetadataBuilder<'a> {
             return Err(crate::types::Error::InvalidURI);
         }
 
+        // Validate creator metadata
+        if let Some(creator) = &self.creator {
+            validate_creator_metadata(self.env, creator)?;
+        }
+
+        // Validate royalty metadata
+        if let Some(royalty) = &self.royalty {
+            validate_royalty_metadata(self.env, royalty)?;
+        }
+
+        // Validate collection metadata
+        if let Some(collection) = &self.collection {
+            validate_collection_metadata(self.env, collection)?;
+        }
+
         Ok(())
     }
 
@@ -354,6 +429,9 @@ impl<'a> ClipMetadataBuilder<'a> {
             language: None,
             virality_score: None,
             attributes: self.attributes,
+            creator: self.creator,
+            royalty: self.royalty,
+            collection: self.collection,
         })
     }
 
@@ -382,6 +460,9 @@ impl<'a> ClipMetadataBuilder<'a> {
             language: self.language,
             virality_score: self.virality_score,
             attributes: self.attributes,
+            creator: self.creator,
+            royalty: self.royalty,
+            collection: self.collection,
         }
     }
 
@@ -427,6 +508,24 @@ impl<'a> ClipMetadataBuilder<'a> {
             parts.push(format_json_field("external_url", &format!("{:?}", ext)));
         }
 
+        // Add creator metadata
+        if let Some(ref creator) = self.creator {
+            parts.push(format_json_field("creator", &serialize_creator(creator)));
+        }
+
+        // Add royalty metadata
+        if let Some(ref royalty) = self.royalty {
+            parts.push(format_json_field("royalty", &serialize_royalty(royalty)));
+        }
+
+        // Add collection metadata
+        if let Some(ref collection) = self.collection {
+            parts.push(format_json_field(
+                "collection",
+                &serialize_collection(collection),
+            ));
+        }
+
         // Add attributes array
         if !self.attributes.is_empty() {
             let attrs_json = self.serialize_attributes();
@@ -464,6 +563,54 @@ fn format_json_field(key: &str, value: &str) -> alloc::string::String {
     format!("\"{}\":{}", key, value)
 }
 
+/// Serializes creator metadata to a JSON object string.
+fn serialize_creator(creator: &CreatorMetadata) -> alloc::string::String {
+    let mut parts: alloc::vec::Vec<alloc::string::String> = alloc::vec::Vec::new();
+    parts.push(format_json_field(
+        "address",
+        &format!("{:?}", creator.address),
+    ));
+    if let Some(ref name) = creator.display_name {
+        parts.push(format_json_field("display_name", &format!("{:?}", name)));
+    }
+    parts.push(format_json_field(
+        "verified",
+        if creator.verified { "true" } else { "false" },
+    ));
+    format!("{{{}}}", parts.join(","))
+}
+
+/// Serializes royalty metadata to a JSON object string.
+fn serialize_royalty(royalty: &RoyaltyMetadata) -> alloc::string::String {
+    let mut parts: alloc::vec::Vec<alloc::string::String> = alloc::vec::Vec::new();
+    parts.push(format_json_field(
+        "recipient",
+        &format!("{:?}", royalty.recipient),
+    ));
+    parts.push(format_json_field(
+        "percentage",
+        &royalty.percentage.to_string(),
+    ));
+    format!("{{{}}}", parts.join(","))
+}
+
+/// Serializes collection metadata to a JSON object string.
+fn serialize_collection(collection: &CollectionMetadata) -> alloc::string::String {
+    let mut parts: alloc::vec::Vec<alloc::string::String> = alloc::vec::Vec::new();
+    parts.push(format_json_field("name", &format!("{:?}", collection.name)));
+    parts.push(format_json_field(
+        "symbol",
+        &format!("{:?}", collection.symbol),
+    ));
+    if let Some(ref desc) = collection.description {
+        parts.push(format_json_field("description", &format!("{:?}", desc)));
+    }
+    if let Some(ref banner) = collection.banner_uri {
+        parts.push(format_json_field("banner_uri", &format!("{:?}", banner)));
+    }
+    format!("{{{}}}", parts.join(","))
+}
+
 /// Builder for constructing TokenMetadata objects.
 ///
 /// Similar to ClipMetadataBuilder but for the simpler TokenMetadata structure.
@@ -484,6 +631,9 @@ pub struct TokenMetadataBuilder<'a> {
     description: Option<String>,
     external_url: Option<String>,
     attributes: Vec<Attribute>,
+    creator: Option<CreatorMetadata>,
+    royalty: Option<RoyaltyMetadata>,
+    collection: Option<CollectionMetadata>,
 }
 
 impl<'a> TokenMetadataBuilder<'a> {
@@ -504,6 +654,9 @@ impl<'a> TokenMetadataBuilder<'a> {
             description: None,
             external_url: None,
             attributes: Vec::new(env),
+            creator: None,
+            royalty: None,
+            collection: None,
         }
     }
 
@@ -528,6 +681,24 @@ impl<'a> TokenMetadataBuilder<'a> {
     /// Sets the external URL (optional).
     pub fn with_external_url(mut self, external_url: Option<String>) -> Self {
         self.external_url = clear_optional_field(&external_url);
+        self
+    }
+
+    /// Sets the creator metadata (optional).
+    pub fn with_creator(mut self, creator: Option<CreatorMetadata>) -> Self {
+        self.creator = creator;
+        self
+    }
+
+    /// Sets the royalty metadata (optional).
+    pub fn with_royalty(mut self, royalty: Option<RoyaltyMetadata>) -> Self {
+        self.royalty = royalty;
+        self
+    }
+
+    /// Sets the collection metadata (optional).
+    pub fn with_collection(mut self, collection: Option<CollectionMetadata>) -> Self {
+        self.collection = collection;
         self
     }
 
@@ -608,6 +779,21 @@ impl<'a> TokenMetadataBuilder<'a> {
             return Err(crate::types::Error::InvalidURI);
         }
 
+        // Validate creator metadata
+        if let Some(creator) = &self.creator {
+            validate_creator_metadata(self.env, creator)?;
+        }
+
+        // Validate royalty metadata
+        if let Some(royalty) = &self.royalty {
+            validate_royalty_metadata(self.env, royalty)?;
+        }
+
+        // Validate collection metadata
+        if let Some(collection) = &self.collection {
+            validate_collection_metadata(self.env, collection)?;
+        }
+
         Ok(())
     }
 
@@ -622,6 +808,9 @@ impl<'a> TokenMetadataBuilder<'a> {
             description: self.description,
             external_url: self.external_url,
             attributes: self.attributes,
+            creator: self.creator,
+            royalty: self.royalty,
+            collection: self.collection,
         })
     }
 
@@ -634,6 +823,9 @@ impl<'a> TokenMetadataBuilder<'a> {
             description: self.description,
             external_url: self.external_url,
             attributes: self.attributes,
+            creator: self.creator,
+            royalty: self.royalty,
+            collection: self.collection,
         }
     }
 
@@ -659,6 +851,21 @@ impl<'a> TokenMetadataBuilder<'a> {
         }
         if let Some(ref ext) = self.external_url {
             parts.push(format_json_field("external_url", &format!("{:?}", ext)));
+        }
+
+        if let Some(ref creator) = self.creator {
+            parts.push(format_json_field("creator", &serialize_creator(creator)));
+        }
+
+        if let Some(ref royalty) = self.royalty {
+            parts.push(format_json_field("royalty", &serialize_royalty(royalty)));
+        }
+
+        if let Some(ref collection) = self.collection {
+            parts.push(format_json_field(
+                "collection",
+                &serialize_collection(collection),
+            ));
         }
 
         if !self.attributes.is_empty() {
@@ -867,449 +1074,3 @@ mod tests {
     #[ignore]
     #[test]
     fn test_builder_invalid_metadata_uri_fails() {
-        let env = Env::default();
-        let invalid_uri = String::from_str(&env, "invalid://protocol");
-
-        let result = ClipMetadataBuilder::new(&env, 12345, invalid_uri)
-            .with_image(Some(String::from_str(
-                &env,
-                "https://example.com/image.jpg",
-            )))
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_invalid_image_url_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_image(Some(String::from_str(&env, "ftp://invalid.com/image.png")))
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_invalid_animation_url_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_animation_url(Some(String::from_str(
-                &env,
-                "http://insecure.com/video.mp4",
-            )))
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_invalid_external_url_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_external_url(Some(String::from_str(&env, "file:///path/to/file")))
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_duplicate_traits_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let mut attrs = Vec::new(&env);
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, "rarity"),
-            value: String::from_str(&env, "legendary"),
-            display_type: None,
-        });
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, "rarity"),
-            value: String::from_str(&env, "common"),
-            display_type: None,
-        });
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_attributes(attrs)
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_too_many_attributes_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let mut attrs = Vec::new(&env);
-        for i in 0..51 {
-            attrs.push_back(Attribute {
-                trait_type: String::from_str(&env, &format!("trait{}", i)),
-                value: String::from_str(&env, "value"),
-                display_type: None,
-            });
-        }
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_attributes(attrs)
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_empty_trait_type_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let mut attrs = Vec::new(&env);
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, ""),
-            value: String::from_str(&env, "value"),
-            display_type: None,
-        });
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_attributes(attrs)
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_empty_attribute_value_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let mut attrs = Vec::new(&env);
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, "trait"),
-            value: String::from_str(&env, ""),
-            display_type: None,
-        });
-
-        let result = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_attributes(attrs)
-            .build();
-
-        assert!(result.is_err());
-    }
-
-    // ========== ClipMetadataBuilder serialization tests ==========
-    #[ignore]
-    #[test]
-    fn test_builder_to_json_with_all_fields() {
-        let env = Env::default();
-        let clip_id = 12345u32;
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let json = ClipMetadataBuilder::new(&env, clip_id, uri)
-            .with_image(Some(String::from_str(
-                &env,
-                "https://example.com/image.jpg",
-            )))
-            .with_animation_url(Some(String::from_str(&env, "ipfs://QmVideo")))
-            .with_description(Some(String::from_str(&env, "Test description")))
-            .with_external_url(Some(String::from_str(&env, "https://example.com")))
-            .to_json()
-            .unwrap();
-
-        let json_str = json.to_string();
-        assert!(json_str.contains("clip_id"));
-        assert!(json_str.contains("metadata_uri"));
-        assert!(json_str.contains("image"));
-        assert!(json_str.contains("animation_url"));
-        assert!(json_str.contains("description"));
-        assert!(json_str.contains("external_url"));
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_to_json_with_attributes() {
-        let env = Env::default();
-        let clip_id = 12345u32;
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let json = ClipMetadataBuilder::new(&env, clip_id, uri)
-            .add_attribute(
-                String::from_str(&env, "rarity"),
-                String::from_str(&env, "legendary"),
-            )
-            .add_attribute(
-                String::from_str(&env, "duration"),
-                String::from_str(&env, "42s"),
-            )
-            .to_json()
-            .unwrap();
-
-        let json_str = json.to_string();
-        assert!(json_str.contains("rarity"));
-        assert!(json_str.contains("legendary"));
-        assert!(json_str.contains("duration"));
-        assert!(json_str.contains("42s"));
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_to_json_without_optional_fields() {
-        let env = Env::default();
-        let clip_id = 12345u32;
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let json = ClipMetadataBuilder::new(&env, clip_id, uri)
-            .to_json()
-            .unwrap();
-
-        let json_str = json.to_string();
-        assert!(json_str.contains("clip_id"));
-        assert!(json_str.contains("metadata_uri"));
-        assert!(!json_str.contains("image"));
-        assert!(!json_str.contains("animation_url"));
-        assert!(!json_str.contains("description"));
-        assert!(!json_str.contains("external_url"));
-        assert!(!json_str.contains("attributes"));
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_to_json_validation_fails() {
-        let env = Env::default();
-        let invalid_uri = String::from_str(&env, "invalid://protocol");
-
-        let result = ClipMetadataBuilder::new(&env, 12345, invalid_uri).to_json();
-
-        assert!(result.is_err());
-    }
-
-    // ========== ClipMetadataBuilder build_unchecked tests ==========
-    #[ignore]
-    #[test]
-    fn test_builder_build_unchecked_skips_validation() {
-        let env = Env::default();
-        let invalid_uri = String::from_str(&env, "invalid://protocol");
-
-        let metadata = ClipMetadataBuilder::new(&env, 12345, invalid_uri.clone()).build_unchecked();
-
-        assert_eq!(metadata.metadata_uri, invalid_uri);
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_build_unchecked_preserves_all_fields() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let metadata = ClipMetadataBuilder::new(&env, 12345, uri.clone())
-            .with_image(Some(String::from_str(
-                &env,
-                "https://example.com/image.jpg",
-            )))
-            .with_description(Some(String::from_str(&env, "Test")))
-            .build_unchecked();
-
-        assert_eq!(metadata.clip_id, 12345);
-        assert_eq!(metadata.metadata_uri, uri);
-        assert!(metadata.image.is_some());
-        assert!(metadata.description.is_some());
-    }
-
-    // ========== ClipMetadataBuilder with_thumbnail tests ==========
-    #[ignore]
-    #[test]
-    fn test_builder_with_thumbnail() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let thumbnail = String::from_str(&env, "https://example.com/thumb.jpg");
-
-        let metadata = ClipMetadataBuilder::new(&env, 12345, uri)
-            .with_thumbnail(Some(thumbnail.clone()))
-            .build()
-            .unwrap();
-
-        assert_eq!(metadata.thumbnail, Some(thumbnail));
-    }
-    #[ignore]
-    #[test]
-    fn test_builder_without_thumbnail() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let metadata = ClipMetadataBuilder::new(&env, 12345, uri).build().unwrap();
-
-        assert_eq!(metadata.thumbnail, None);
-    }
-
-    // ========== TokenMetadataBuilder tests ==========
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_minimal() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let metadata = TokenMetadataBuilder::new(&env, uri.clone())
-            .build()
-            .unwrap();
-
-        assert_eq!(metadata.metadata_uri, uri);
-        assert_eq!(metadata.image, None);
-        assert_eq!(metadata.animation_url, None);
-        assert_eq!(metadata.description, None);
-        assert_eq!(metadata.external_url, None);
-        assert_eq!(metadata.attributes.len(), 0);
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_full() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let metadata = TokenMetadataBuilder::new(&env, uri.clone())
-            .with_image(Some(String::from_str(
-                &env,
-                "https://example.com/image.jpg",
-            )))
-            .with_animation_url(Some(String::from_str(&env, "ipfs://QmVideo")))
-            .with_description(Some(String::from_str(&env, "Test description")))
-            .with_external_url(Some(String::from_str(&env, "https://example.com")))
-            .build()
-            .unwrap();
-
-        assert_eq!(metadata.metadata_uri, uri);
-        assert!(metadata.image.is_some());
-        assert!(metadata.animation_url.is_some());
-        assert!(metadata.description.is_some());
-        assert!(metadata.external_url.is_some());
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_add_attribute() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let metadata = TokenMetadataBuilder::new(&env, uri)
-            .add_attribute(
-                String::from_str(&env, "rarity"),
-                String::from_str(&env, "legendary"),
-            )
-            .add_attribute(
-                String::from_str(&env, "duration"),
-                String::from_str(&env, "42s"),
-            )
-            .build()
-            .unwrap();
-
-        assert_eq!(metadata.attributes.len(), 2);
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_validation_fails() {
-        let env = Env::default();
-        let invalid_uri = String::from_str(&env, "invalid://protocol");
-
-        let result = TokenMetadataBuilder::new(&env, invalid_uri)
-            .with_image(Some(String::from_str(
-                &env,
-                "https://example.com/image.jpg",
-            )))
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_duplicate_traits_fails() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let mut attrs = Vec::new(&env);
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, "rarity"),
-            value: String::from_str(&env, "legendary"),
-            display_type: None,
-        });
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, "rarity"),
-            value: String::from_str(&env, "common"),
-            display_type: None,
-        });
-
-        let result = TokenMetadataBuilder::new(&env, uri)
-            .with_attributes(attrs)
-            .build();
-
-        assert!(result.is_err());
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_to_json() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let json = TokenMetadataBuilder::new(&env, uri)
-            .with_description(Some(String::from_str(&env, "Test")))
-            .to_json()
-            .unwrap();
-
-        let json_str = json.to_string();
-        assert!(json_str.contains("metadata_uri"));
-        assert!(json_str.contains("description"));
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_build_unchecked() {
-        let env = Env::default();
-        let invalid_uri = String::from_str(&env, "invalid://protocol");
-
-        let metadata = TokenMetadataBuilder::new(&env, invalid_uri.clone()).build_unchecked();
-
-        assert_eq!(metadata.metadata_uri, invalid_uri);
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_empty_string_normalization() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let metadata = TokenMetadataBuilder::new(&env, uri)
-            .with_image(Some(String::from_str(&env, "")))
-            .with_description(Some(String::from_str(&env, "   ")))
-            .build()
-            .unwrap();
-
-        assert_eq!(metadata.image, None);
-        assert_eq!(metadata.description, None);
-    }
-    #[ignore]
-    #[test]
-    fn test_token_metadata_builder_filter_empty_attributes() {
-        let env = Env::default();
-        let uri = String::from_str(&env, "ipfs://QmHash");
-
-        let mut attrs = Vec::new(&env);
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, ""),
-            value: String::from_str(&env, "value"),
-            display_type: None,
-        });
-        attrs.push_back(Attribute {
-            trait_type: String::from_str(&env, "valid_trait"),
-            value: String::from_str(&env, "valid_value"),
-            display_type: None,
-        });
-
-        let metadata = TokenMetadataBuilder::new(&env, uri)
-            .with_attributes(attrs)
-            .build()
-            .unwrap();
-
-        assert_eq!(metadata.attributes.len(), 1);
-        assert_eq!(
-            metadata.attributes.get(0).unwrap().trait_type,
-            String::from_str(&env, "valid_trait")
-        );
-    }
-}

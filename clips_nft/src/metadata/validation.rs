@@ -3,10 +3,12 @@
 //! This module provides comprehensive validation for all metadata fields,
 //! ensuring compliance with NFT standards and security best practices.
 
-use soroban_sdk::{Env, String, Vec};
+use soroban_sdk::{Address, Env, String, Vec};
 
 use crate::metadata::constants::*;
-use crate::metadata::types::{Attribute, MetadataImage};
+use crate::metadata::types::{
+    Attribute, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+};
 use crate::types::Error;
 use alloc::format;
 
@@ -221,6 +223,98 @@ pub fn validate_attributes(attributes: &Vec<Attribute>) -> Result<(), Error> {
             if dt.is_empty() || dt.len() > MAX_DISPLAY_TYPE_LENGTH {
                 return Err(Error::InvalidURI);
             }
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates a `CreatorMetadata` struct.
+///
+/// # Arguments
+/// * `env`     – The Soroban environment
+/// * `creator` – The `CreatorMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidAddress)` if the creator address is the contract's own address
+/// - `Err(Error::InvalidURI)` if the display name is too long
+///
+/// # Validation Rules
+/// - `address` must not be the contract's own address
+/// - `display_name`, when present, must be ≤ `MAX_DISPLAY_NAME_LENGTH` characters
+pub fn validate_creator_metadata(env: &Env, creator: &CreatorMetadata) -> Result<(), Error> {
+    if creator.address == env.current_contract_address() {
+        return Err(Error::InvalidAddress);
+    }
+
+    if let Some(ref name) = creator.display_name {
+        if name.len() > MAX_DISPLAY_NAME_LENGTH {
+            return Err(Error::InvalidURI);
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates a `RoyaltyMetadata` struct.
+///
+/// # Arguments
+/// * `royalty` – The `RoyaltyMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidAddress)` if the recipient address is invalid
+/// - `Err(Error::InvalidRoyalty)` if the percentage is out of bounds
+///
+/// # Validation Rules
+/// - `recipient` must be a valid, non-zero address
+/// - `percentage` must be within `0..=MAX_ROYALTY_BPS` basis points
+pub fn validate_royalty_metadata(royalty: &RoyaltyMetadata) -> Result<(), Error> {
+    if royalty.recipient == Address::from_str(&Env::default(), "") {
+        return Err(Error::InvalidAddress);
+    }
+
+    if royalty.percentage > MAX_ROYALTY_BPS {
+        return Err(Error::InvalidRoyalty);
+    }
+
+    Ok(())
+}
+
+/// Validates a `CollectionMetadata` struct.
+///
+/// # Arguments
+/// * `env`        – The Soroban environment
+/// * `collection` – The `CollectionMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidURI)` if name/symbol are empty or too long, or the
+///   description/banner URI is invalid
+///
+/// # Validation Rules
+/// - `name` must be non-empty and ≤ `MAX_COLLECTION_NAME_LENGTH` characters
+/// - `symbol` must be non-empty and ≤ `MAX_SYMBOL_LENGTH` characters
+/// - `description`, when present, must be ≤ `MAX_DESCRIPTION_LENGTH` characters
+/// - `banner_uri`, when present, must be a valid URI
+pub fn validate_collection_metadata(
+    env: &Env,
+    collection: &CollectionMetadata,
+) -> Result<(), Error> {
+    if collection.name.is_empty() || collection.name.len() > MAX_COLLECTION_NAME_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    if collection.symbol.is_empty() || collection.symbol.len() > MAX_SYMBOL_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    validate_description(&collection.description)?;
+
+    if let Some(ref banner) = collection.banner_uri {
+        if !banner.is_empty() {
+            validate_metadata_uri(env, banner)?;
         }
     }
 

@@ -182,7 +182,10 @@ pub use error_infrastructure::InitializationError as InitError;
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
-pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
+pub use crate::metadata::{
+    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    TokenMetadata,
+};
 
 // ─── Mint pipeline ────────────────────────────────────────────────────────────
 pub mod mint_request;

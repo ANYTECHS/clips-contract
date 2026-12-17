@@ -6,7 +6,8 @@
 //! ## Overview
 //!
 //! The metadata module provides:
-//! - **Types**: Core metadata structures (`Attribute`, `ClipMetadata`, `TokenMetadata`)
+//! - **Types**: Core metadata structures (`Attribute`, `ClipMetadata`, `TokenMetadata`,
+//!   `CreatorMetadata`, `RoyaltyMetadata`, `CollectionMetadata`)
 //! - **Validation**: URL protocol validation, metadata field validation
 //! - **Storage**: Metadata persistence and retrieval operations
 //! - **Helpers**: Utility functions for metadata manipulation and JSON generation
@@ -41,7 +42,10 @@ pub mod types;
 pub mod validation;
 
 // Re-export public types
-pub use types::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
+pub use types::{
+    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    TokenMetadata,
+};
 
 // Re-export metadata errors
 pub use errors::MetadataError;
