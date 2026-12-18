@@ -80,7 +80,6 @@ mod tests {
         let id = env.register(AtomicMintContract, ());
         env.as_contract(&id, || f(&env))
     }
-    #[ignore]
     #[test]
     #[should_panic]
     fn get_config_panics_when_unset() {
@@ -88,7 +87,6 @@ mod tests {
             let _ = get_config(env);
         });
     }
-    #[ignore]
     #[test]
     fn set_and_get_config_roundtrip() {
         with_contract(|env| {
@@ -107,7 +105,6 @@ mod tests {
             assert_eq!(got.platform_fee_bps, 100);
         });
     }
-    #[ignore]
     #[test]
     fn validate_config_accepts_valid_values() {
         let env = Env::default();
@@ -119,7 +116,6 @@ mod tests {
         };
         assert!(validate_config(&cfg).is_ok());
     }
-    #[ignore]
     #[test]
     fn validate_config_rejects_royalty_above_max() {
         let env = Env::default();
@@ -131,7 +127,6 @@ mod tests {
         };
         assert_eq!(validate_config(&cfg), Err(Error::InvalidBasisPoints));
     }
-    #[ignore]
     #[test]
     fn validate_config_rejects_platform_fee_above_max() {
         let env = Env::default();

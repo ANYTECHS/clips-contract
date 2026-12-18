@@ -72,7 +72,6 @@ mod tests {
         let id = env.register(AtomicMintContract, ());
         env.as_contract(&id, || f(&env))
     }
-    #[ignore]
     #[test]
     fn save_then_get_returns_owner() {
         with_contract(|env| {
@@ -81,14 +80,12 @@ mod tests {
             assert_eq!(get_owner(env), Ok(owner));
         });
     }
-    #[ignore]
     #[test]
     fn get_before_save_returns_not_initialized() {
         with_contract(|env| {
             assert_eq!(get_owner(env), Err(Error::NotInitialized));
         });
     }
-    #[ignore]
     #[test]
     fn update_owner_replaces_previous() {
         with_contract(|env| {
@@ -99,7 +96,6 @@ mod tests {
             assert_eq!(get_owner(env), Ok(b));
         });
     }
-    #[ignore]
     #[test]
     fn update_owner_without_prior_save_returns_not_initialized() {
         with_contract(|env| {
