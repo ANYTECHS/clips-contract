@@ -14,8 +14,6 @@ use crate::{
     types::{Error, RoyaltyInfo, RoyaltyPayment, RoyaltyPaymentResult, TokenId},
 };
 
-
-
 /// Processes a royalty payment for a secondary sale (issues #809, #810, #831, #832, #833, #837).
 ///
 /// Computes the royalty amount(s) using the sale price and the token's configured
@@ -229,9 +227,16 @@ pub fn royalty_info(env: &Env, token_id: TokenId, sale_price: i128) -> Result<Ro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{Royalty, RoyaltyRecipient};
     use crate::AtomicMintContract;
-    use soroban_sdk::{testutils::Address as _, Address, Env};
+    use crate::{
+        event_topics::TOPIC_ROYALTY_PAID,
+        types::{Royalty, RoyaltyPaidEvent, RoyaltyRecipient},
+    };
+    use soroban_sdk::{
+        testutils::{Address as _, Events},
+        xdr::ContractEventBody,
+        Address, Env, Symbol, TryFromVal,
+    };
 
     fn with_contract<F, R>(f: F) -> R
     where
@@ -377,6 +382,61 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn successful_royalty_payment_emits_paid_event() {
+        with_contract(|env| {
+            env.mock_all_auths();
+            let payer = Address::generate(env);
+            let recipient = Address::generate(env);
+            let token_admin = Address::generate(env);
+            let asset = env
+                .register_stellar_asset_contract_v2(token_admin)
+                .address();
+            let royalty_amount = 50_000;
+            soroban_sdk::token::StellarAssetClient::new(env, &asset).mint(&payer, &royalty_amount);
+
+            let mut recipients = soroban_sdk::Vec::new(env);
+            recipients.push_back(RoyaltyRecipient {
+                recipient: recipient.clone(),
+                basis_points: 500,
+            });
+            token_storage::set_royalty(
+                env,
+                40,
+                &Royalty {
+                    recipients,
+                    asset_address: Some(asset.clone()),
+                },
+            );
+
+            let result = pay_royalty(env, &payer, 40, 1_000_000).unwrap();
+            assert_eq!(result.total_royalty, royalty_amount);
+            assert_eq!(result.payments.len(), 1);
+
+            let mut event_count = 0;
+            let mut event_payload = None;
+            for event in env.events().all().events() {
+                if let ContractEventBody::V0(body) = &event.body {
+                    if body.topics.len() == 1
+                        && Symbol::try_from_val(env, &body.topics[0]) == Ok(TOPIC_ROYALTY_PAID)
+                    {
+                        event_count += 1;
+                        event_payload = RoyaltyPaidEvent::try_from_val(env, &body.data).ok();
+                    }
+                }
+            }
+            assert_eq!(event_count, 1);
+            let event = event_payload.unwrap();
+
+            assert_eq!(event.token_id, 40);
+            assert_eq!(event.payer, payer);
+            assert_eq!(event.receiver, recipient);
+            assert_eq!(event.amount, royalty_amount);
+            assert_eq!(event.asset_address, Some(asset));
+        });
+    }
+
     #[ignore]
     #[test]
     fn royalty_info_returns_correct_amount() {
