@@ -100,6 +100,21 @@ impl ClipCashNFT {
         Ok(())
     }
 
+    /// Return the original ClipCash clip ID mapped to `token_id`.
+    pub fn get_clip_id(env: Env, token_id: TokenId) -> Result<u32, Error> {
+        crate::clip_id_storage::get_clip_id(&env, token_id)
+    }
+
+    /// Return the NFT token ID mapped to `clip_id`.
+    pub fn clip_id_to_token(env: Env, clip_id: u32) -> Result<TokenId, Error> {
+        crate::clip_id_storage::clip_id_to_token(&env, clip_id)
+    }
+
+    /// Return `true` when `clip_id` is already mapped to an NFT.
+    pub fn is_clip_mapped(env: Env, clip_id: u32) -> bool {
+        crate::clip_id_storage::is_clip_mapped(&env, clip_id)
+    }
+
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
     ///
     /// Exposed on the main contract so the full marketplace lifecycle
@@ -345,6 +360,9 @@ pub use mint_service::{execute_batch_mint, execute_mint, execute_mint_with_media
 pub mod administrator_storage;
 pub mod blacklisted_clip_storage;
 pub mod clip_id_storage;
+pub use clip_id_storage::{
+    clip_id_to_token, get_clip_id, is_clip_mapped, save_clip_id,
+};
 pub mod collection_supply;
 pub mod creator_storage;
 pub mod event_counter_storage;
@@ -973,6 +991,23 @@ impl ClipsNftContract {
     /// Return the semantic version of the deployed contract.
     pub fn get_contract_version(env: Env) -> soroban_sdk::String {
         crate::contract_version::get_contract_version(&env)
+    }
+
+    // ── Clip ID storage (issue #1537) ────────────────────────────────────────
+
+    /// Return the original ClipCash clip ID mapped to `token_id`.
+    pub fn get_clip_id(env: Env, token_id: TokenId) -> Result<u32, Error> {
+        crate::clip_id_storage::get_clip_id(&env, token_id)
+    }
+
+    /// Return the NFT token ID mapped to `clip_id`.
+    pub fn clip_id_to_token(env: Env, clip_id: u32) -> Result<TokenId, Error> {
+        crate::clip_id_storage::clip_id_to_token(&env, clip_id)
+    }
+
+    /// Return `true` when `clip_id` is already mapped to an NFT.
+    pub fn is_clip_mapped(env: Env, clip_id: u32) -> bool {
+        crate::clip_id_storage::is_clip_mapped(&env, clip_id)
     }
 
     // ── Global configuration (issue #975) ────────────────────────────────────
