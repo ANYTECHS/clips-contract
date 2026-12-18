@@ -946,6 +946,10 @@ pub enum Error {
     ReentrantCall = 87,
     /// Buyer does not have sufficient balance to complete the purchase.
     InsufficientBalance = 88,
+    /// Collection name is empty or exceeds the configured maximum length.
+    InvalidCollectionName = 89,
+    /// Collection symbol is empty or exceeds the configured maximum length.
+    InvalidCollectionSymbol = 90,
 }
 
 #[allow(non_upper_case_globals)]

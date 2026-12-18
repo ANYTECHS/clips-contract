@@ -15,6 +15,7 @@
 )]
 
 mod collection;
+pub mod collection_info;
 mod token_counter;
 mod token_owner;
 mod treasury_wallet;
@@ -635,6 +636,12 @@ pub use config::{ConfigService, MAX_BATCH_MINT_SIZE, MAX_COLLECTION_SIZE};
 pub mod config_guard;
 pub mod config_validator;
 pub mod init_guard;
+pub mod initialization_validator;
+pub use initialization_validator::{
+    validate_initialization, validate_initialization_params,
+    validate_initialization_parameters, validate_initialization_values,
+    InitializationParams,
+};
 pub mod reentrancy_guard;
 pub mod validation_pipeline;
 pub use validation_pipeline::ValidationPipeline;
@@ -841,12 +848,37 @@ impl ClipsNftContract {
     /// calls fail with [`Error::AlreadyInitialized`].
     pub fn init(env: Env, admin: Address) -> Result<(), Error> {
         init_guard::require_not_initialized(&env)?;
+        initialization_validator::validate_owner_address(&env, &admin)?;
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::NextTokenId, &0u32);
         env.storage().instance().set(
             &DataKey::NextBatchId,
             &crate::storage_constants::DEFAULT_NEXT_BATCH_ID,
         );
+        Ok(())
+    }
+
+    /// Initialize all persisted collection and fee parameters.
+    pub fn initialize(
+        env: Env,
+        params: InitializationParams,
+    ) -> Result<(), Error> {
+        init_guard::require_not_initialized(&env)?;
+        initialization_validator::validate_initialization(&env, &params)?;
+
+        env.storage().instance().set(&DataKey::Admin, &params.owner);
+        env.storage().instance().set(&DataKey::NextTokenId, &0u32);
+        env.storage().instance().set(
+            &DataKey::NextBatchId,
+            &crate::storage_constants::DEFAULT_NEXT_BATCH_ID,
+        );
+        crate::default_royalty::set_default_royalty_bps(
+            &env,
+            params.royalty_percentage_bps,
+        )?;
+        crate::platform_fee::set_platform_fee(&env, params.platform_fee_bps)?;
+        crate::collection_info::set_name(&env, &params.collection_name);
+        crate::collection_info::set_symbol(&env, &params.collection_symbol);
         Ok(())
     }
 
