@@ -19,6 +19,7 @@ use soroban_sdk::{Address, Env, Vec};
 use crate::default_royalty::{get_default_royalty_bps, MAX_ROYALTY_BPS};
 use crate::royalty_percentage;
 use crate::royalty_recipient_validator::validate_royalty_recipient;
+use crate::royalty_storage::{save_royalty, RoyaltyRecord};
 use crate::types::{DataKey, Error, Royalty, RoyaltyRecipient, TokenId};
 
 /// Optional royalty fields supplied with a mint request.
@@ -93,6 +94,16 @@ pub fn initialize_nft_royalty(
 
     // Persist standalone percentage (#670 acceptance: save total royalty percentage).
     royalty_percentage::set_royalty_percentage(env, token_id, total_bps)?;
+
+    // Persist the canonical royalty record (#1540). Every minted NFT must have a
+    // royalty record; errors are propagated so persistence is never skipped.
+    let record = RoyaltyRecord {
+        token_id,
+        recipients: recipients.clone(),
+        total_bps,
+        asset_address: params.asset_address.clone(),
+    };
+    save_royalty(env, &record)?;
 
     Ok(royalty)
 }

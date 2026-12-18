@@ -71,6 +71,10 @@ pub enum StorageKey {
     Metadata(u32),
     /// Royalty configurations for a token (prefix: `KEY_PREFIX_ROYALTY`).
     Royalty(u32),
+    /// Per-NFT royalty record keyed by token ID (prefix: `KEY_PREFIX_ROYALTY`).
+    /// Distinct from `Royalty(u32)` so per-token royalty info can be stored
+    /// independently of the legacy royalty configuration entry.
+    NftRoyalty(u32),
     /// Maps clip_id to token_id to prevent double-minting (prefix: `KEY_PREFIX_CLIP`).
     ClipIdMinted(u32),
     /// Blacklisted status for an address (prefix: `KEY_PREFIX_BLACKLIST`).
@@ -163,6 +167,7 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         | StorageKey::MetadataTimestamps(_)
         | StorageKey::MetadataUpdated(_) => Some(KEY_PREFIX_METADATA),
         StorageKey::Royalty(_)
+        | StorageKey::NftRoyalty(_)
         | StorageKey::RoyaltyHistory(_)
         | StorageKey::RoyaltyRecipient(_)
         | StorageKey::RoyaltyPercentage(_) => Some(KEY_PREFIX_ROYALTY),
