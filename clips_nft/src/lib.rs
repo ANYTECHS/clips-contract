@@ -148,7 +148,8 @@ impl ClipCashNFT {
 pub mod types;
 pub use types::{
     ApprovalRevokedEvent, ApprovalScope, BatchId, BatchMintResponse, BurnEvent, ConfigField,
-    ConfigUpdatedEvent, ConfigValue, ContractPausedEvent, ContractUnpausedEvent,
+    ConfigUpdatedEvent, ConfigValue, ContractInitializedEvent, ContractPausedEvent,
+    ContractUnpausedEvent,
     CreatorAssignedEvent, Listing, ListingId, ListingStatus, MetadataUpdatedEvent,
     MintSuccessResponse, NFTFrozenEvent, NFTMintedEvent, NFTUnfrozenEvent,
     RoyaltyFrozenEvent, RoyaltyPaidEvent, RoyaltyPayment, RoyaltyPaymentResult,
@@ -854,6 +855,12 @@ impl ClipsNftContract {
         env.storage().instance().set(
             &DataKey::NextBatchId,
             &crate::storage_constants::DEFAULT_NEXT_BATCH_ID,
+        );
+        events::initialization::emit_contract_initialized(
+            &env,
+            &admin,
+            env.ledger().timestamp(),
+            crate::storage_constants::CONTRACT_VERSION,
         );
         Ok(())
     }
