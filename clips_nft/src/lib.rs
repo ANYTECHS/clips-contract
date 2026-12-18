@@ -175,6 +175,7 @@ pub use mint_service::{execute_batch_mint, execute_mint, execute_mint_with_media
 // ─── Storage modules ──────────────────────────────────────────────────────────
 pub mod administrator_storage;
 pub mod clip_id_storage;
+pub mod collection_supply;
 pub mod creator_storage;
 pub mod event_counter_storage;
 pub mod media_uri_storage;
