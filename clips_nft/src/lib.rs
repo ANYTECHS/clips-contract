@@ -59,10 +59,8 @@ pub struct ClipCashNFT;
 #[cfg(not(target_arch = "wasm32"))]
 #[contractimpl]
 impl ClipCashNFT {
-    pub fn init(env: Env, admin: Address) {
-        if env.storage().instance().has(&crate::types::DataKey::Config) {
-            panic!("already initialized");
-        }
+    pub fn init(env: Env, admin: Address) -> Result<(), Error> {
+        crate::init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&crate::types::DataKey::Admin, &admin);
         crate::storage::config::set_config(
             &env,
@@ -99,6 +97,7 @@ impl ClipCashNFT {
     /// Return the semantic version of the deployed contract.
     pub fn get_contract_version(env: Env) -> String {
         crate::contract_version::get_contract_version(&env)
+        Ok(())
     }
 
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
@@ -378,11 +377,11 @@ pub use storage_guard::{
     require_storage_admin, require_storage_auth, require_storage_write_auth,
     verify_storage_permission,
 };
-<<<<<<< SEARCH
+
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
 pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
-=======
+
 // ─── Metadata types (issue #1568) ─────────────────────────────────────────────
 /// Base metadata module — manages all NFT metadata structures, helpers, and
 /// validation logic (issue #1568).
@@ -917,6 +916,9 @@ impl ClipsNftContract {
     }
 
     /// Initialize all persisted collection and fee parameters.
+    ///
+    /// Like [`Self::init`], this may only be called once. A repeated call
+    /// returns [`Error::AlreadyInitialized`].
     pub fn initialize(
         env: Env,
         params: InitializationParams,

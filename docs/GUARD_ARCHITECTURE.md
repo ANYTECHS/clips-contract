@@ -649,9 +649,27 @@ should import guards from `crate::guards::*` rather than individual guard files.
 **Files:** [`clips_nft/src/init_guard.rs`](../clips_nft/src/init_guard.rs),
 [`clips_nft/src/metadata_update_guard.rs`](../clips_nft/src/metadata_update_guard.rs)
 
-**Responsibility:** `init_guard::require_not_initialized` blocks double
-initialization of the contract. `metadata_update_guard` gates metadata
-mutation entry points so only authorized callers can rewrite token metadata.
+**Initialization responsibility:** `init_guard::require_not_initialized`
+checks for the instance-storage `DataKey::Admin` marker and returns
+`Error::AlreadyInitialized` if it is present. The primary contract's `init`
+and `initialize` entry points, along with the host-side contract wrappers, use
+this guard before performing initialization writes. A failed validation does
+not set the marker, so initialization can be retried.
+
+```rust,ignore
+pub fn init(env: Env, admin: Address) -> Result<(), Error> {
+    init_guard::require_not_initialized(&env)?;
+    // Validate inputs and write initial state.
+    Ok(())
+}
+```
+
+`init_guard::is_initialized` provides a read-only status check.
+`init_guard::require_initialized` is the complementary guard for operations
+that must reject calls before setup.
+
+**Metadata responsibility:** `metadata_update_guard` gates metadata mutation
+entry points so only authorized callers can rewrite token metadata.
 
 ---
 

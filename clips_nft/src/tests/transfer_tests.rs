@@ -23,12 +23,12 @@ fn setup() -> (Env, ClipsNftContractClient<'static>, AtomicMintContractClient<'s
     // Register the main contract (for transfers)
     let contract_id = env.register(ClipsNftContract, ());
     let client = ClipsNftContractClient::new(&env, &contract_id);
-    client.init(&admin);
+    client.init(&admin).unwrap();
 
     // Register atomic mint contract
     let mint_contract_id = env.register(AtomicMintContract, ());
     let mint_client = AtomicMintContractClient::new(&env, &mint_contract_id);
-    mint_client.init(&admin);
+    mint_client.init(&admin).unwrap();
     
     (env, client, mint_client)
 }

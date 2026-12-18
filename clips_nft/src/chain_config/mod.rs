@@ -1,4 +1,5 @@
 pub mod batch_mint_size;
+pub mod burning_fee;
 pub mod collection_size;
 pub mod emergency_admin;
 pub mod global_config;
@@ -14,3 +15,4 @@ pub mod platform_fee;
 pub mod treasury_wallet;
 pub mod payment_currency;
 pub mod supported_assets;
+pub mod treasury_wallet;
