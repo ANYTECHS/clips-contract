@@ -10,7 +10,7 @@ pub enum ConfigKey {
     PlatformFee,
     /// Fee charged by the marketplace, in basis points (0–10_000).
     MarketplaceFee,
-    /// Default metadata base URI prepended to token IDs. Issue #476.
+    /// Default metadata base URI prepended to token IDs.
     MetadataBaseUri,
     /// Wallet address that receives platform and protocol fees.
     TreasuryWallet,
@@ -22,17 +22,16 @@ pub enum ConfigKey {
     MaxBatchMintSize,
     /// Maximum total collection size / NFT capacity.
     MaxCollectionSize,
-    /// Contract pause state flag.
+    /// Contract pause state flag. Issue #1511.
     Paused,
     /// Default IPFS gateway URL.
     IpfsGateway,
-    /// List of supported Stellar assets.
+    /// List of supported Stellar assets. Issue #1515.
     SupportedAssets,
-    /// List of supported payment currencies.
+    /// List of supported payment currencies. Issue #1516.
     SupportedCurrencies,
-    /// Emergency administrator address.
-    /// Maximum allowed metadata size in bytes. Issue #1139.
+    /// Maximum allowed metadata size in bytes. Issue #1514.
     MaxMetadataSize,
-    /// Emergency administrator address. Issue #1135.
+    /// Emergency administrator address.
     EmergencyAdmin,
 }

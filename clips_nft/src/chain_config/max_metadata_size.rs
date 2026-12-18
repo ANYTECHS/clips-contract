@@ -1,4 +1,4 @@
-//! Maximum Metadata Size Configuration (Issue #1139).
+//! Maximum Metadata Size Configuration — resolves issue #1514.
 //!
 //! Configures the maximum metadata size accepted during NFT minting.
 
