@@ -20,6 +20,8 @@
 
 /// Compile-time contract interface version (bump on breaking ABI changes).
 pub const CONTRACT_VERSION: u32 = 1;
+/// Semantic version of the deployed contract package.
+pub const CONTRACT_SEMANTIC_VERSION: &str = "0.1.0";
 
 /// Migration version before any upgrade has run (legacy deployments).
 pub const INITIAL_MIGRATION_VERSION: u32 = 0;

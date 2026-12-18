@@ -547,6 +547,8 @@ pub enum DataKey {
     // ── Contract-level bookkeeping ────────────────────────────────────────────
     /// Persisted contract version record (version + upgrade timestamp).
     ContractVersion,
+    /// Semantic version string for the deployed contract.
+    ContractSemanticVersion,
     /// Per-event-type emission counter used for analytics.
     EventCounter(u32),
     /// Configurable maximum allowed size in bytes for a metadata URI.
