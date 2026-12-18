@@ -305,6 +305,16 @@ Storage migrations are executed by `clips_nft/src/migration.rs` and verified by 
 - `DataKey::MetadataVersion(collection_id)` holds a **per-collection metadata version**.
 - Versions are monotonically increasing `u32` values starting at `1`.
 
+#### Upgrade metadata record
+
+`contract_version.rs` stores a `ContractVersionRecord` under
+`DataKey::ContractVersion` in instance storage. The record contains the highest
+successfully applied migration version and the ledger timestamp of the most
+recent upgrade. Missing records read as the initial migration version and a
+zero timestamp. Successful migration steps update both fields together;
+`store_migration_version` and `store_upgrade_timestamp` can also update either
+field while preserving the other.
+
 ### 5.2 Migration entry point
 
 ```rust
