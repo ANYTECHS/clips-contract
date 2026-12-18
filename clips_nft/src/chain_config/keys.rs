@@ -4,7 +4,7 @@ use soroban_sdk::contracttype;
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ConfigKey {
-    /// Global contract configuration parameters.
+    /// Global contract configuration parameters (persistent storage).
     GlobalConfig,
     /// Fee charged by the platform, in basis points (0–10_000).
     PlatformFee,
