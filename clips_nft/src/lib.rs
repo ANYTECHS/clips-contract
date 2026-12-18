@@ -159,6 +159,7 @@ pub use types::{
 pub mod contract_version;
 pub mod default_royalty;
 pub mod errors;
+pub mod chain_config;
 
 // ─── Centralized error infrastructure (issues #981–#984, #1378, #1379) ───────
 pub mod error_infrastructure;
