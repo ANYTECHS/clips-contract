@@ -111,7 +111,7 @@ fn setup(platform_fee_bps: u32) -> Ctx {
     let nft = ClipCashNFTClient::new(&env, &contract_id);
 
     env.mock_all_auths();
-    nft.init(&admin);
+    nft.init(&admin).unwrap();
 
     // Mint the NFT to the seller. A zero royalty keeps settlement math simple:
     // platform fee + seller net must equal the listing price.

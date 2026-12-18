@@ -59,10 +59,8 @@ pub struct ClipCashNFT;
 #[cfg(not(target_arch = "wasm32"))]
 #[contractimpl]
 impl ClipCashNFT {
-    pub fn init(env: Env, admin: Address) {
-        if env.storage().instance().has(&crate::types::DataKey::Config) {
-            panic!("already initialized");
-        }
+    pub fn init(env: Env, admin: Address) -> Result<(), Error> {
+        crate::init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&crate::types::DataKey::Admin, &admin);
         crate::storage::config::set_config(
             &env,
@@ -73,6 +71,7 @@ impl ClipCashNFT {
                 platform_fee_bps: 0,
             },
         );
+        Ok(())
     }
 
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
@@ -867,6 +866,9 @@ impl ClipsNftContract {
     }
 
     /// Initialize all persisted collection and fee parameters.
+    ///
+    /// Like [`Self::init`], this may only be called once. A repeated call
+    /// returns [`Error::AlreadyInitialized`].
     pub fn initialize(
         env: Env,
         params: InitializationParams,

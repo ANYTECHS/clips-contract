@@ -167,6 +167,37 @@ mod tests {
     }
 
     #[test]
+    fn contract_init_entrypoints_return_already_initialized_on_reinit() {
+        let env = Env::default();
+        let id = env.register(crate::ClipsNftContract, ());
+        let client = crate::ClipsNftContractClient::new(&env, &id);
+        let admin = Address::generate(&env);
+
+        assert_eq!(client.init(&admin), Ok(()));
+        assert_eq!(client.init(&admin), Err(Error::AlreadyInitialized));
+    }
+
+    #[test]
+    fn contract_initialize_entrypoint_returns_already_initialized_on_reinit() {
+        let env = Env::default();
+        let id = env.register(crate::ClipsNftContract, ());
+        let client = crate::ClipsNftContractClient::new(&env, &id);
+        let params = crate::initialization_validator::InitializationParams {
+            owner: Address::generate(&env),
+            royalty_percentage_bps: 500,
+            platform_fee_bps: 100,
+            collection_name: soroban_sdk::String::from_str(&env, "Clip Collection"),
+            collection_symbol: soroban_sdk::String::from_str(&env, "CLIP"),
+        };
+
+        assert_eq!(client.initialize(&params), Ok(()));
+        assert_eq!(
+            client.initialize(&params),
+            Err(Error::AlreadyInitialized)
+        );
+    }
+
+    #[test]
     fn initialize_once_rejects_repeat_and_skips_init_logic() {
         let (env, id) = contract_env();
         env.as_contract(&id, || {

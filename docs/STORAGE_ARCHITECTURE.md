@@ -50,6 +50,7 @@ All keys are defined as `#[contracttype]` enums so they are serialized determini
 │                                                                      │
 │  PERSISTENT STORAGE  (env.storage().persistent())                    │
 │  ┌────────────────────────────────────────────────────────────────┐  │
+│  │ DataKey::Administrator(address)   → bool (multi-admin status)  │  │
 │  │ StorageKey::Owner(token_id)          → Address                 │  │
 │  │ StorageKey::TokenData(token_id)      → TokenData               │  │
 │  │ StorageKey::TokenApproval(token_id)  → Address                 │  │
@@ -166,16 +167,19 @@ Several modules define their own `DataKey` enum to keep their key space isolated
 | `SalesHistory(u32)` | `token_id` | `Vec<SaleRecord>` | Recent sales for a token. |
 | `TotalVolume` | — | `i128` | Cumulative marketplace volume. |
 
-#### `admin_storage.rs` — `DataKey`
+#### Administrator accounts — `types::DataKey`
 
 | Variant | Payload | Value type | Description |
 |---------|---------|------------|-------------|
-| `Admin` | — | `Address` | Current admin. |
-| `PendingAdmin` | — | `Address` | Admin nominated for two-step transfer. |
-| `Operator(Address)` | `address` | `bool` | Privileged operator flag. |
-| `Paused` | — | `bool` | Pause flag mirror. |
-| `AuditLog(u32)` | `index` | `AuditEntry` | Append-only admin action log. |
-| `AuditCount` | — | `u32` | Number of audit entries. |
+| `Admin` | — | `Address` | Primary contract administrator, stored in **instance** storage during initialization. |
+| `Administrator(Address)` | `address` | `bool` | Multi-admin membership marker, stored in **persistent** storage; each address has its own key. |
+
+`administrator_storage::add_admin` sets `Administrator(address)` to `true`;
+adding the same address again reuses that key, so an address cannot have
+duplicate entries. `remove_admin` removes only that address's key, and
+`is_admin` checks the key directly. The multi-admin registry is not an
+enumerable list; it supports independent membership checks for any number of
+addresses.
 
 > **Consistency rule:** when a key exists in both `StorageKey` and a module `DataKey`, the module `DataKey` is authoritative for that module's reads/writes. `StorageKey` variants are retained for backwards compatibility with earlier schema versions and are migrated forward by `migration.rs`.
 

@@ -42,80 +42,83 @@ pub fn is_admin(env: &Env, admin: &Address) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::AtomicMintContract;
     use soroban_sdk::{testutils::Address as _, Env};
 
-    fn test_env() -> Env {
-        Env::default()
+    fn with_contract<F>(f: F)
+    where
+        F: FnOnce(&Env),
+    {
+        let env = Env::default();
+        let contract_id = env.register(AtomicMintContract, ());
+        env.as_contract(&contract_id, || f(&env));
     }
-    #[ignore]
+
     #[test]
     fn add_then_query_returns_true() {
-        let env = test_env();
-        let admin = Address::generate(&env);
-
-        add_admin(&env, &admin);
-
-        assert!(is_admin(&env, &admin));
+        with_contract(|env| {
+            let admin = Address::generate(env);
+            add_admin(env, &admin);
+            assert!(is_admin(env, &admin));
+        });
     }
-    #[ignore]
+
     #[test]
     fn remove_then_query_returns_false() {
-        let env = test_env();
-        let admin = Address::generate(&env);
-
-        add_admin(&env, &admin);
-        remove_admin(&env, &admin);
-
-        assert!(!is_admin(&env, &admin));
+        with_contract(|env| {
+            let admin = Address::generate(env);
+            add_admin(env, &admin);
+            remove_admin(env, &admin);
+            assert!(!is_admin(env, &admin));
+        });
     }
-    #[ignore]
+
     #[test]
     fn query_before_add_returns_false() {
-        let env = test_env();
-        let admin = Address::generate(&env);
-
-        assert!(!is_admin(&env, &admin));
+        with_contract(|env| {
+            let admin = Address::generate(env);
+            assert!(!is_admin(env, &admin));
+        });
     }
-    #[ignore]
+
     #[test]
     fn add_same_admin_twice_is_idempotent() {
-        let env = test_env();
-        let admin = Address::generate(&env);
-
-        add_admin(&env, &admin);
-        add_admin(&env, &admin);
-
-        assert!(is_admin(&env, &admin));
+        with_contract(|env| {
+            let admin = Address::generate(env);
+            add_admin(env, &admin);
+            add_admin(env, &admin);
+            assert!(is_admin(env, &admin));
+        });
     }
-    #[ignore]
+
     #[test]
     fn remove_non_existent_admin_is_noop() {
-        let env = test_env();
-        let admin = Address::generate(&env);
-
-        remove_admin(&env, &admin);
-
-        assert!(!is_admin(&env, &admin));
+        with_contract(|env| {
+            let admin = Address::generate(env);
+            remove_admin(env, &admin);
+            assert!(!is_admin(env, &admin));
+        });
     }
-    #[ignore]
+
     #[test]
     fn multiple_distinct_admins_stored_independently() {
-        let env = test_env();
-        let admin_a = Address::generate(&env);
-        let admin_b = Address::generate(&env);
-        let admin_c = Address::generate(&env);
+        with_contract(|env| {
+            let admin_a = Address::generate(env);
+            let admin_b = Address::generate(env);
+            let admin_c = Address::generate(env);
 
-        add_admin(&env, &admin_a);
-        add_admin(&env, &admin_b);
+            add_admin(env, &admin_a);
+            add_admin(env, &admin_b);
 
-        assert!(is_admin(&env, &admin_a));
-        assert!(is_admin(&env, &admin_b));
-        assert!(!is_admin(&env, &admin_c));
+            assert!(is_admin(env, &admin_a));
+            assert!(is_admin(env, &admin_b));
+            assert!(!is_admin(env, &admin_c));
 
-        remove_admin(&env, &admin_b);
+            remove_admin(env, &admin_b);
 
-        assert!(is_admin(&env, &admin_a));
-        assert!(!is_admin(&env, &admin_b));
-        assert!(!is_admin(&env, &admin_c));
+            assert!(is_admin(env, &admin_a));
+            assert!(!is_admin(env, &admin_b));
+            assert!(!is_admin(env, &admin_c));
+        });
     }
 }
