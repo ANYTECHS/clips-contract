@@ -58,13 +58,12 @@ pub struct ListingUpdatedEvent {
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ListingCancelledEvent {
+    /// Unique listing identifier.
+    pub listing_id: ListingId,
     /// Token ID of the cancelled listing.
     pub token_id: TokenId,
     /// Seller who originally created the listing.
     pub seller: Address,
-    /// Address that performed the cancellation (may differ from `seller`).
-    /// Address that performed the cancellation.
-    pub cancelled_by: Address,
     /// Unix timestamp of the cancellation.
     pub timestamp: u64,
 }
@@ -145,6 +144,7 @@ pub fn build_listing_updated_event(
 }
 
 /// Emit a listing-updated event under the `lst_upd` topic.
+#[allow(clippy::too_many_arguments)]
 pub fn emit_listing_updated(
     env: &Env,
     listing_id: ListingId,
@@ -157,7 +157,7 @@ pub fn emit_listing_updated(
     timestamp: u64,
 ) {
     env.events().publish(
-        (crate::event_topics::TOPIC_LISTING,),
+        (TOPIC_LISTING_UPDATED,),
         ListingUpdatedEvent {
             listing_id,
             token_id,
@@ -173,15 +173,15 @@ pub fn emit_listing_updated(
 
 /// Build the payload for a listing-cancelled event.
 pub fn build_listing_cancelled_event(
+    listing_id: ListingId,
     token_id: TokenId,
     seller: &Address,
-    cancelled_by: &Address,
     timestamp: u64,
 ) -> ListingCancelledEvent {
     ListingCancelledEvent {
+        listing_id,
         token_id,
         seller: seller.clone(),
-        cancelled_by: cancelled_by.clone(),
         timestamp,
     }
 }
@@ -189,17 +189,18 @@ pub fn build_listing_cancelled_event(
 /// Emit a listing-cancelled event under the `lst_can` topic.
 pub fn emit_listing_cancelled(
     env: &Env,
+    listing_id: ListingId,
     token_id: TokenId,
     seller: &Address,
-    cancelled_by: &Address,
     timestamp: u64,
 ) {
     env.events().publish(
-        (TOPIC_LISTING_CANCELED,),
+_LISTING_CANCELED,),
+
         ListingCancelledEvent {
+            listing_id,
             token_id,
             seller: seller.clone(),
-            cancelled_by: cancelled_by.clone(),
             timestamp,
         },
     );
@@ -249,6 +250,27 @@ pub fn emit_nft_sold(
             payment_asset: payment_asset.clone(),
             timestamp,
         },
+    );
+}
+
+/// Emit the NFT-listed event containing listing_id, token_id, seller, price, payment asset, and timestamp (#1327).
+pub fn emit_nft_listed(
+    env: &Env,
+    listing_id: ListingId,
+    token_id: TokenId,
+    seller: &Address,
+    price: i128,
+    payment_asset: &Address,
+    timestamp: u64,
+) {
+    crate::nft_listed_event::emit_nft_listed(
+        env,
+        listing_id,
+        token_id,
+        seller,
+        price,
+        payment_asset,
+        timestamp,
     );
 }
 

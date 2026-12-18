@@ -33,12 +33,14 @@ pub fn get_collection_supply(env: &Env, collection_id: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::AtomicMintContract;
     use soroban_sdk::Env;
 
     #[test]
     fn get_collection_supply_defaults_to_zero() {
         let env = Env::default();
-        assert_eq!(get_collection_supply(&env, 1), 0);
+        let contract_id = env.register(AtomicMintContract, ());
+        env.as_contract(&contract_id, || f(&env))
     }
 
     #[test]

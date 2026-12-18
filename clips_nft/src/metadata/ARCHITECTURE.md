@@ -138,6 +138,8 @@ TokenMetadata
 
 ## Storage Layout
 
+> **See also:** For the complete contract-wide storage architecture — including every storage key, storage diagrams, relationships between storage modules, and migration guidelines — see the [Storage Architecture Documentation](../STORAGE_ARCHITECTURE.md).
+
 ```
 Persistent Storage:
 ┌──────────────────────────────────────┐

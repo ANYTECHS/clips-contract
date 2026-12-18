@@ -7,6 +7,15 @@ use soroban_sdk::{contracttype, String, Vec};
 
 use crate::metadata::types::Attribute;
 
+/// Serialization support for `ClipMetadata`.
+///
+/// `ClipMetadata` derives `#[contracttype]`, which wires it into Soroban's
+/// contract storage serializer (`soroban_sdk::xdr::ScVal` conversion via the
+/// generated `TryFromVal`/`IntoVal` implementations). This module-level
+/// re-export documents that the struct is storage-serializable and can be
+/// persisted directly in contract storage keys.
+pub type ClipMetadataSerialized = ClipMetadata;
+
 /// Primary metadata structure for ClipCash NFTs.
 ///
 /// This struct stores all metadata associated with every ClipCash NFT token,
@@ -95,6 +104,42 @@ impl ClipMetadata {
             external_url,
             attributes,
         }
+    }
+
+    /// Creates a `ClipMetadata` instance with every field explicitly provided.
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_all_fields(
+        clip_id: u32,
+        metadata_uri: String,
+        image: Option<String>,
+        thumbnail: Option<String>,
+        animation_url: Option<String>,
+        description: Option<String>,
+        external_url: Option<String>,
+        attributes: Vec<Attribute>,
+    ) -> Self {
+        Self {
+            clip_id,
+            metadata_uri,
+            image,
+            thumbnail,
+            animation_url,
+            description,
+            external_url,
+            attributes,
+        }
+    }
+
+    /// Sets the optional thumbnail metadata URL and returns the updated struct.
+    pub fn set_thumbnail(mut self, thumbnail: Option<String>) -> Self {
+        self.thumbnail = thumbnail;
+        self
+    }
+
+    /// Sets the optional image preview URL and returns the updated struct.
+    pub fn set_image(mut self, image: Option<String>) -> Self {
+        self.image = image;
+        self
     }
 
     /// Returns true if any optional fields are populated.
