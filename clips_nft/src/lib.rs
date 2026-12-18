@@ -355,6 +355,11 @@ pub mod minter_role_storage;
 pub mod owner_storage;
 pub mod royalty_storage;
 pub mod storage;
+/// Re-exports of the storage facade helpers (issue #1526).
+///
+/// External callers and tests can access these via `clips_nft::storage::*`
+/// or directly from the crate root.
+pub use storage::{get, has, remove, set, StorageError as StorageModuleError};
 pub mod storage_cleanup;
 pub mod storage_deserializer;
 /// Storage read/write performance benchmark tests (issues #1190, #1565).
