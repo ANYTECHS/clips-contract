@@ -12,6 +12,32 @@ use crate::types::Error;
 use crate::storage_constants::{MAX_BATCH_MINT_SIZE_LIMIT, MAX_BATCH_TRANSFER_SIZE_LIMIT};
 pub use crate::storage_constants::MAX_COLLECTION_LIMIT;
 
+/// Maximum allowed minting fee (in stroops).
+pub const MAX_MINTING_FEE: i128 = 1_000_000_000;
+
+/// Maximum allowed burning fee (in stroops).
+pub const MAX_BURNING_FEE: i128 = 1_000_000_000;
+
+/// Validate a minting fee value.
+///
+/// Must be non-negative and at most [`MAX_MINTING_FEE`].
+pub fn validate_minting_fee(fee: i128) -> Result<(), Error> {
+    if fee < 0 || fee > MAX_MINTING_FEE {
+        return Err(Error::InvalidConfig);
+    }
+    Ok(())
+}
+
+/// Validate a burning fee value.
+///
+/// Must be non-negative and at most [`MAX_BURNING_FEE`].
+pub fn validate_burning_fee(fee: i128) -> Result<(), Error> {
+    if fee < 0 || fee > MAX_BURNING_FEE {
+        return Err(Error::InvalidConfig);
+    }
+    Ok(())
+}
+
 /// Validate a platform fee value in basis points.
 ///
 /// Must be in range `[0, MAX_PLATFORM_FEE_BPS]` (0–10 %).
@@ -228,6 +254,28 @@ mod tests {
         assert_eq!(
             validate_collection_limit(MAX_COLLECTION_LIMIT + 1),
             Err(Error::InvalidLimit)
+        );
+    }
+
+    #[test]
+    fn validate_minting_fee_checks_bounds() {
+        assert!(validate_minting_fee(0).is_ok());
+        assert!(validate_minting_fee(MAX_MINTING_FEE).is_ok());
+        assert_eq!(validate_minting_fee(-1), Err(Error::InvalidConfig));
+        assert_eq!(
+            validate_minting_fee(MAX_MINTING_FEE + 1),
+            Err(Error::InvalidConfig)
+        );
+    }
+
+    #[test]
+    fn validate_burning_fee_checks_bounds() {
+        assert!(validate_burning_fee(0).is_ok());
+        assert!(validate_burning_fee(MAX_BURNING_FEE).is_ok());
+        assert_eq!(validate_burning_fee(-1), Err(Error::InvalidConfig));
+        assert_eq!(
+            validate_burning_fee(MAX_BURNING_FEE + 1),
+            Err(Error::InvalidConfig)
         );
     }
 
