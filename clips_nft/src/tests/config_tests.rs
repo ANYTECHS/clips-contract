@@ -1,8 +1,12 @@
 #![cfg(test)]
 
-use soroban_sdk::{testutils::Address as _, Address, Env};
+use soroban_sdk::{testutils::Address as _, Address, Env, String};
 
 use crate::{
+    config_validator::{
+        validate_address, validate_collection_limit, validate_fee_bps, validate_royalty_bps,
+        validate_uri,
+    },
     storage::config::{get_config, set_config, validate_config},
     types::{Config, Error},
     ClipCashNFT, ClipCashNFTClient,
@@ -26,6 +30,9 @@ fn default_config(env: &Env, admin: &Address) -> Config {
         max_royalty_bps: 10_000,
         mint_cooldown_secs: 0,
         platform_fee_bps: 0,
+        metadata_base_uri: String::from_str(env, "https://metadata.clipcash.io/"),
+        ipfs_gateway: String::from_str(env, "https://ipfs.io/ipfs/"),
+        max_collection_size: 10_000,
     }
 }
 
