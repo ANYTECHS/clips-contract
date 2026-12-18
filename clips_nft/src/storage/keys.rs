@@ -1,9 +1,9 @@
 use soroban_sdk::{contracttype, Address, BytesN, String};
 
 use crate::storage_constants::{
-    KEY_PREFIX_APPROVAL, KEY_PREFIX_BLACKLIST, KEY_PREFIX_CLIP, KEY_PREFIX_COLLECTION,
-    KEY_PREFIX_CREATOR, KEY_PREFIX_FROZEN, KEY_PREFIX_LISTING, KEY_PREFIX_METADATA,
-    KEY_PREFIX_NONCE, KEY_PREFIX_OFFER, KEY_PREFIX_OWNER, KEY_PREFIX_ROYALTY,
+    KEY_PREFIX_ADMIN, KEY_PREFIX_APPROVAL, KEY_PREFIX_BLACKLIST, KEY_PREFIX_CLIP,
+    KEY_PREFIX_COLLECTION, KEY_PREFIX_CREATOR, KEY_PREFIX_FROZEN, KEY_PREFIX_LISTING,
+    KEY_PREFIX_METADATA, KEY_PREFIX_NONCE, KEY_PREFIX_OFFER, KEY_PREFIX_OWNER, KEY_PREFIX_ROYALTY,
     KEY_PREFIX_SALE_HISTORY, KEY_PREFIX_SIGNATURE, KEY_PREFIX_TOKEN, KEY_PREFIX_WALLET,
 };
 
@@ -143,7 +143,7 @@ pub enum StorageKey {
     MetadataRecord(String),
     /// Direct token owner address record (prefix: `KEY_PREFIX_OWNER`).
     TokenOwner(u32),
-    /// Administrator accounts status.
+    /// Administrator accounts status (prefix: `KEY_PREFIX_ADMIN`).
     Administrator(Address),
 }
 
@@ -181,6 +181,7 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         StorageKey::UsedSignature(_) => Some(KEY_PREFIX_SIGNATURE),
         StorageKey::Nonce(_) => Some(KEY_PREFIX_NONCE),
         StorageKey::TokenOwner(_) | StorageKey::OwnerTokens(_) => Some(KEY_PREFIX_OWNER),
+        StorageKey::Administrator(_) => Some(KEY_PREFIX_ADMIN),
         _ => None,
     }
 }

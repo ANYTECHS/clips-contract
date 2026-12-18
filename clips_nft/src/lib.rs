@@ -343,14 +343,21 @@ pub use mint_service::{execute_batch_mint, execute_mint, execute_mint_with_media
 
 // ─── Storage modules ──────────────────────────────────────────────────────────
 pub mod administrator_storage;
+pub use administrator_storage::{
+    add_admin, check_admin, get_admins, remove_admin,
+};
 pub mod blacklisted_clip_storage;
 pub mod clip_id_storage;
 pub mod collection_supply;
 pub mod creator_storage;
+pub use creator_storage::{get_creator as get_nft_creator, save_creator};
 pub mod event_counter_storage;
 pub mod media_uri_storage;
 pub mod metadata_manager;
 pub mod minted_clip_index;
+pub use minted_clip_index::{
+    add_minted_clip, check_minted_clip, is_clip_minted,
+};
 pub mod minter_role_storage;
 pub mod owner_storage;
 pub mod royalty_storage;
@@ -401,6 +408,9 @@ pub mod token_counter_storage;
 pub mod token_metadata_storage;
 pub mod token_storage;
 pub mod token_uri_storage;
+pub use token_uri_storage::{
+    get_token_uri, save_token_uri, validate_token_uri,
+};
 pub mod total_supply;
 pub mod verify_mint;
 pub mod wallet_token_index;
