@@ -3,6 +3,7 @@
 use soroban_sdk::{testutils::Address as _, Address, Env};
 
 use crate::{
+    config_service::ConfigService,
     storage::config::{get_config, set_config, validate_config},
     types::{Config, Error},
     ClipCashNFT, ClipCashNFTClient,
@@ -167,4 +168,155 @@ fn storage_get_set_roundtrip() {
         assert_eq!(loaded.mint_cooldown_secs, 120);
         assert_eq!(loaded.platform_fee_bps, 50);
     });
+}
+
+// ── configuration service (issue #1523) ──────────────────────────────────────
+
+#[test]
+fn config_service_read_returns_none_when_unset() {
+    let env = Env::default();
+    let contract_id = env.register_contract(None, ClipCashNFT);
+    env.as_contract(&contract_id, || {
+        assert!(ConfigService::read(&env).is_none());
+    });
+}
+
+#[test]
+fn config_service_read_returns_stored_snapshot() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let contract_id = env.register_contract(None, ClipCashNFT);
+    env.as_contract(&contract_id, || {
+        let cfg = Config {
+            admin: admin.clone(),
+            max_royalty_bps: 400,
+            mint_cooldown_secs: 90,
+            platform_fee_bps: 25,
+        };
+        set_config(&env, &cfg);
+        let loaded = ConfigService::read(&env).expect("config should be present");
+        assert_eq!(loaded.admin, admin);
+        assert_eq!(loaded.max_royalty_bps, 400);
+        assert_eq!(loaded.mint_cooldown_secs, 90);
+        assert_eq!(loaded.platform_fee_bps, 25);
+    });
+}
+
+#[test]
+fn config_service_update_persists_new_values() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let contract_id = env.register_contract(None, ClipCashNFT);
+    env.as_contract(&contract_id, || {
+        set_config(&env, &default_config(&env, &admin));
+        let updated = Config {
+            admin: admin.clone(),
+            max_royalty_bps: 600,
+            mint_cooldown_secs: 30,
+            platform_fee_bps: 150,
+        };
+        ConfigService::update(&env, &admin, &updated).unwrap();
+        let stored = ConfigService::read(&env).unwrap();
+        assert_eq!(stored.max_royalty_bps, 600);
+        assert_eq!(stored.mint_cooldown_secs, 30);
+        assert_eq!(stored.platform_fee_bps, 150);
+    });
+}
+
+#[test]
+fn config_service_update_rejects_invalid_and_does_not_persist() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let contract_id = env.register_contract(None, ClipCashNFT);
+    env.as_contract(&contract_id, || {
+        let original = default_config(&env, &admin);
+        set_config(&env, &original);
+        let bad = Config {
+            admin: admin.clone(),
+            max_royalty_bps: 10_001,
+            mint_cooldown_secs: 0,
+            platform_fee_bps: 0,
+        };
+        let err = ConfigService::update(&env, &admin, &bad).unwrap_err();
+        assert_eq!(err, Error::InvalidFee);
+        // original values remain untouched
+        let stored = ConfigService::read(&env).unwrap();
+        assert_eq!(stored.max_royalty_bps, 10_000);
+    });
+}
+
+#[test]
+fn config_service_update_rejects_unauthorized_caller() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let other = Address::generate(&env);
+    let contract_id = env.register_contract(None, ClipCashNFT);
+    env.as_contract(&contract_id, || {
+        set_config(&env, &default_config(&env, &admin));
+        let updated = Config {
+            admin: admin.clone(),
+            max_royalty_bps: 500,
+            mint_cooldown_secs: 0,
+            platform_fee_bps: 0,
+        };
+        let err = ConfigService::update(&env, &other, &updated).unwrap_err();
+        assert_eq!(err, Error::UnauthorizedConfigurationUpdate);
+    });
+}
+
+#[test]
+fn config_service_update_emits_events_for_changed_fields() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let contract_id = env.register_contract(None, ClipCashNFT);
+    env.as_contract(&contract_id, || {
+        set_config(&env, &default_config(&env, &admin));
+        let updated = Config {
+            admin: admin.clone(),
+            max_royalty_bps: 500,
+            mint_cooldown_secs: 60,
+            platform_fee_bps: 100,
+        };
+        ConfigService::update(&env, &admin, &updated).unwrap();
+        let events = env.events().all();
+        let mut changed_fields: Vec<&str> = Vec::new();
+        for (_, topics, _) in events.iter() {
+            for topic in topics.iter() {
+                if let Ok(sym) = soroban_sdk::Symbol::try_from_val(&env, &topic) {
+                    let name = sym.to_string();
+                    if name == "max_royalty_bps"
+                        || name == "mint_cooldown_secs"
+                        || name == "platform_fee_bps"
+                    {
+                        changed_fields.push(Box::leak(name.into_boxed_str()));
+                    }
+                }
+            }
+        }
+        assert!(changed_fields.contains(&"max_royalty_bps"));
+        assert!(changed_fields.contains(&"mint_cooldown_secs"));
+        assert!(changed_fields.contains(&"platform_fee_bps"));
+    });
+}
+
+// ── configuration error types (issue #1522) ──────────────────────────────────
+
+#[test]
+fn configuration_error_variants_are_constructible_and_distinct() {
+    let errors = [
+        Error::InvalidFee,
+        Error::InvalidAddress,
+        Error::InvalidURI,
+        Error::InvalidLimit,
+        Error::UnauthorizedConfigurationUpdate,
+    ];
+    for (i, a) in errors.iter().enumerate() {
+        for (j, b) in errors.iter().enumerate() {
+            if i == j {
+                assert_eq!(a, b);
+            } else {
+                assert_ne!(a, b);
+            }
+        }
+    }
 }
