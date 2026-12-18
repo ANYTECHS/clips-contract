@@ -73,6 +73,32 @@ impl ClipCashNFT {
                 platform_fee_bps: 0,
             },
         );
+        crate::contract_version::save_version(&env, crate::storage_constants::CONTRACT_VERSION);
+        crate::contract_version::save_semantic_version(
+            &env,
+            &String::from_str(&env, crate::storage_constants::CONTRACT_SEMANTIC_VERSION),
+        );
+        crate::collection_info::set_name(
+            &env,
+            &String::from_str(&env, crate::collection_info::DEFAULT_NAME),
+        );
+        crate::collection_info::set_symbol(
+            &env,
+            &String::from_str(&env, crate::collection_info::DEFAULT_SYMBOL),
+        );
+    }
+
+    pub fn get_collection_symbol(env: Env) -> String {
+        crate::collection_info::get_symbol(&env)
+    }
+
+    pub fn get_collection_name(env: Env) -> String {
+        crate::collection_info::get_name(&env)
+    }
+
+    /// Return the semantic version of the deployed contract.
+    pub fn get_contract_version(env: Env) -> String {
+        crate::contract_version::get_contract_version(&env)
     }
 
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
@@ -157,6 +183,11 @@ pub use types::{
     TransactionStatus, TransferEvent, TransferResult,
 };
 pub mod contract_version;
+pub use contract_version::{
+    get_contract_version, get_migration_version, get_upgrade_timestamp,
+    get_version_record, read_version, save_semantic_version, save_version,
+    store_migration_version, store_upgrade_timestamp, ContractVersionRecord,
+};
 pub mod default_royalty;
 pub mod errors;
 pub mod chain_config;
@@ -857,6 +888,25 @@ impl ClipsNftContract {
             &DataKey::NextBatchId,
             &crate::storage_constants::DEFAULT_NEXT_BATCH_ID,
         );
+        crate::contract_version::save_version(
+            &env,
+            crate::storage_constants::CONTRACT_VERSION,
+        );
+        crate::contract_version::save_semantic_version(
+            &env,
+            &String::from_str(
+                &env,
+                crate::storage_constants::CONTRACT_SEMANTIC_VERSION,
+            ),
+        );
+        crate::collection_info::set_name(
+            &env,
+            &String::from_str(&env, crate::collection_info::DEFAULT_NAME),
+        );
+        crate::collection_info::set_symbol(
+            &env,
+            &String::from_str(&env, crate::collection_info::DEFAULT_SYMBOL),
+        );
         events::initialization::emit_contract_initialized(
             &env,
             &admin,
@@ -880,6 +930,17 @@ impl ClipsNftContract {
             &DataKey::NextBatchId,
             &crate::storage_constants::DEFAULT_NEXT_BATCH_ID,
         );
+        crate::contract_version::save_version(
+            &env,
+            crate::storage_constants::CONTRACT_VERSION,
+        );
+        crate::contract_version::save_semantic_version(
+            &env,
+            &String::from_str(
+                &env,
+                crate::storage_constants::CONTRACT_SEMANTIC_VERSION,
+            ),
+        );
         crate::default_royalty::set_default_royalty_bps(
             &env,
             params.royalty_percentage_bps,
@@ -888,6 +949,26 @@ impl ClipsNftContract {
         crate::collection_info::set_name(&env, &params.collection_name);
         crate::collection_info::set_symbol(&env, &params.collection_symbol);
         Ok(())
+    }
+
+    /// Return the persisted NFT collection symbol.
+    pub fn get_collection_symbol(env: Env) -> soroban_sdk::String {
+        crate::collection_info::get_symbol(&env)
+    }
+
+    /// Descriptive alias for collection symbol callers.
+    pub fn get_symbol(env: Env) -> soroban_sdk::String {
+        crate::collection_info::get_symbol(&env)
+    }
+
+    /// Return the persisted NFT collection name.
+    pub fn get_collection_name(env: Env) -> soroban_sdk::String {
+        crate::collection_info::get_name(&env)
+    }
+
+    /// Return the semantic version of the deployed contract.
+    pub fn get_contract_version(env: Env) -> soroban_sdk::String {
+        crate::contract_version::get_contract_version(&env)
     }
 
     // ── Global configuration (issue #975) ────────────────────────────────────

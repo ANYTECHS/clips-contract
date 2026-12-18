@@ -6,7 +6,7 @@
 //! The stored [`ContractVersionRecord`] tracks which migration steps have been
 //! applied and when the contract was last upgraded.
 
-use soroban_sdk::{contracttype, Env};
+use soroban_sdk::{contracttype, Env, String};
 
 use crate::storage_constants::{DEFAULT_UPGRADE_TIMESTAMP, INITIAL_MIGRATION_VERSION};
 use crate::types::DataKey;
@@ -89,4 +89,61 @@ pub fn save_version(env: &Env, version: u32) {
 /// Read the deployed contract version.
 pub fn read_version(env: &Env) -> u32 {
     get_migration_version(env)
+}
+
+/// Save the deployed contract's semantic version string.
+pub fn save_semantic_version(env: &Env, version: &String) {
+    env.storage()
+        .instance()
+        .set(&DataKey::ContractSemanticVersion, version);
+}
+
+/// Return the deployed contract's semantic version string.
+///
+/// Newly initialized contracts store [`crate::storage_constants::CONTRACT_SEMANTIC_VERSION`].
+/// The fallback preserves compatibility for contracts initialized before semantic
+/// version storage was introduced.
+pub fn get_contract_version(env: &Env) -> String {
+    env.storage()
+        .instance()
+        .get(&DataKey::ContractSemanticVersion)
+        .unwrap_or_else(|| {
+            String::from_str(
+                env,
+                crate::storage_constants::CONTRACT_SEMANTIC_VERSION,
+            )
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use soroban_sdk::Env;
+
+    #[test]
+    fn saves_and_reads_contract_version() {
+        let env = Env::default();
+        save_version(&env, 1);
+        assert_eq!(read_version(&env), 1);
+    }
+
+    #[test]
+    fn saves_and_reads_semantic_version() {
+        let env = Env::default();
+        let version = String::from_str(&env, "1.2.3");
+        save_semantic_version(&env, &version);
+        assert_eq!(get_contract_version(&env), version);
+    }
+
+    #[test]
+    fn semantic_version_falls_back_before_storage() {
+        let env = Env::default();
+        assert_eq!(
+            get_contract_version(&env),
+            String::from_str(
+                &env,
+                crate::storage_constants::CONTRACT_SEMANTIC_VERSION,
+            )
+        );
+    }
 }

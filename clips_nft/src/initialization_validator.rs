@@ -193,5 +193,22 @@ mod tests {
             validate_initialization(&env, &params),
             Err(Error::InvalidCollectionSymbol)
         );
+
+        params = valid_params(&env);
+        params.collection_symbol =
+            String::from_str(&env, "XXXXXXXXXXXXXXXXX");
+        assert_eq!(
+            validate_initialization(&env, &params),
+            Err(Error::InvalidCollectionSymbol)
+        );
+    }
+
+    #[test]
+    fn accepts_collection_symbol_at_maximum_length() {
+        let env = Env::default();
+        let mut params = valid_params(&env);
+        params.collection_symbol =
+            String::from_str(&env, "XXXXXXXXXXXXXXXX");
+        assert!(validate_initialization(&env, &params).is_ok());
     }
 }

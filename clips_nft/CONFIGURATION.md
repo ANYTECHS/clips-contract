@@ -7,6 +7,19 @@ setting with a similar name.
 
 ## Overview
 
+## Contract version
+
+The deployed release is stored during initialization:
+
+- `DataKey::ContractVersion` records the migration/interface version and the
+  latest upgrade timestamp.
+- `DataKey::ContractSemanticVersion` records the package semantic version as a
+  Soroban `String`.
+- `ClipsNftContract::get_contract_version()` returns the stored semantic
+  version string, such as `"0.1.0"`.
+- Contracts initialized before semantic-version storage exist receive the
+  package fallback version until an explicit semantic version is saved.
+
 `Config` is a contract type stored as one value under `DataKey::Config` in
 instance storage. `ClipsNftContract::get_config` returns `None` until a
 configuration snapshot has been saved. Initializing the contract sets the
