@@ -479,6 +479,8 @@ pub enum DataKey {
     TokenClipId(TokenId),
     /// Existence marker for the minted-clip index (bool).
     ClipMinted(u32),
+    /// Marks a clip ID as blocked.
+    BlacklistedClip(u32),
     /// AI-generated virality score for a token (issue #552).
     ViralityScore(u32),
     /// Originating social platform for a token (issue #553).
