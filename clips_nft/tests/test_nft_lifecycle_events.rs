@@ -8,11 +8,12 @@ use clips_nft::event_topics::{
 };
 use clips_nft::types::{
     CreatorAssignedEvent, MetadataUpdatedEvent, NFTBurnedEvent, NFTFrozenEvent, NFTMintedEvent,
-    NFTTransferredEvent, NFTUnfrozenEvent,
+    NFTTransferredEvent, NFTUnfrozenEvent, TokenData,
 };
 use clips_nft::{
     burn_event, creator_event, metadata_updated_event, mint_event, nft_frozen_event,
-    nft_unfrozen_event, transfer_event,
+    nft_unfrozen_event, token_owner_storage, token_storage, transfer_event, ClipsNftContract,
+    ClipsNftContractClient,
 };
 use soroban_sdk::testutils::{Address as _, Events};
 use soroban_sdk::xdr::ContractEventBody;
@@ -68,6 +69,46 @@ fn transfer_event_topic_and_payload() {
 }
 
 #[test]
+fn successful_contract_transfer_emits_event_after_ownership_change() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let contract_id = env.register(ClipsNftContract, ());
+    let client = ClipsNftContractClient::new(&env, &contract_id);
+    let owner = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let token_id = 9;
+
+    env.as_contract(&contract_id, || {
+        token_storage::set_token(
+            &env,
+            token_id,
+            &TokenData {
+                owner: owner.clone(),
+                clip_id: 90,
+            },
+        );
+        token_owner_storage::save_owner(&env, token_id, &owner);
+    });
+
+    client.transfer(&owner, &owner, &recipient, &token_id);
+
+    assert_eq!(client.owner_of(&token_id), recipient);
+    let events = env.events().all().events();
+    assert_eq!(events.len(), 1, "successful transfer should emit one event");
+    let ContractEventBody::V0(body) = &events[0].body;
+    let topic_val = Val::try_from_val(&env, &body.topics[0]).unwrap();
+    let topic = Symbol::try_from_val(&env, &topic_val).unwrap();
+    let data_val = Val::try_from_val(&env, &body.data).unwrap();
+    let data = NFTTransferredEvent::try_from_val(&env, &data_val).unwrap();
+
+    assert_eq!(topic, TOPIC_TRANSFER);
+    assert_eq!(data.token_id, token_id);
+    assert_eq!(data.previous_owner, owner);
+    assert_eq!(data.new_owner, recipient);
+    assert_eq!(data.timestamp, env.ledger().timestamp());
+}
+
+#[test]
 fn burn_event_topic_and_payload() {
     let (_env, topic, data): (_, _, NFTBurnedEvent) = emit_one(|env| {
         let owner = Address::generate(env);
@@ -77,6 +118,46 @@ fn burn_event_topic_and_payload() {
     assert_eq!(data.token_id, 3);
     assert_eq!(data.previous_owner, data.caller);
     assert_eq!(data.timestamp, TS);
+}
+
+#[test]
+fn successful_contract_burn_emits_event_and_removes_token() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let contract_id = env.register(ClipsNftContract, ());
+    let client = ClipsNftContractClient::new(&env, &contract_id);
+    let owner = Address::generate(&env);
+    let token_id = 8;
+
+    env.as_contract(&contract_id, || {
+        token_storage::set_token(
+            &env,
+            token_id,
+            &TokenData {
+                owner: owner.clone(),
+                clip_id: 80,
+            },
+        );
+        token_owner_storage::save_owner(&env, token_id, &owner);
+    });
+
+    client.burn_token(&owner, &token_id);
+
+    let events = env.events().all().events();
+    assert_eq!(events.len(), 1, "successful burn should emit one event");
+    let ContractEventBody::V0(body) = &events[0].body;
+    let topic_val = Val::try_from_val(&env, &body.topics[0]).unwrap();
+    let topic = Symbol::try_from_val(&env, &topic_val).unwrap();
+    let data_val = Val::try_from_val(&env, &body.data).unwrap();
+    let data = NFTBurnedEvent::try_from_val(&env, &data_val).unwrap();
+
+    assert_eq!(topic, TOPIC_BURN);
+    assert_eq!(data.token_id, token_id);
+    assert_eq!(data.previous_owner, owner);
+    assert_eq!(data.caller, owner);
+    assert_eq!(data.timestamp, env.ledger().timestamp());
+    assert!(!token_storage::token_exists(&env, token_id));
+    assert!(!token_owner_storage::has_owner(&env, token_id));
 }
 
 #[test]

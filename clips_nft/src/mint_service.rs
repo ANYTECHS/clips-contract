@@ -474,6 +474,15 @@ fn execute_mint_inner(
         token_id,
         &request.metadata_uri,
     );
+    mint_event::emit_nft_minted(
+        env,
+        token_id,
+        request.clip_id,
+        &creator_addr,
+        &request.owner,
+        &request.metadata_uri,
+        mint_timestamp,
+    );
 
     Ok(MintSuccessResponse {
         token_id,
@@ -520,15 +529,17 @@ fn next_token_id(env: &Env) -> TokenId {
 mod tests {
     use super::*;
     use crate::{
+        event_topics::TOPIC_MINT,
         media_uri_storage,
         mint_request::MintRequest,
-        types::{DataKey, Royalty, RoyaltyRecipient},
+        types::{DataKey, NFTMintedEvent, Royalty, RoyaltyRecipient},
         AtomicMintContract,
     };
     use alloc::format;
     use soroban_sdk::{
         testutils::{Address as _, Events, Ledger},
-        Address, Env, String,
+        xdr::ContractEventBody,
+        Address, Env, String, Symbol, TryFromVal,
     };
 
     fn with_contract<F, R>(f: F) -> R
@@ -564,6 +575,35 @@ mod tests {
             creator_display_name: None,
         }
     }
+
+    #[test]
+    fn successful_mint_emits_rich_nft_minted_event() {
+        with_contract(|env| {
+            let request = make_request(env, 42);
+            let result = execute_mint(env, request.clone()).expect("mint should succeed");
+            let mut minted_event = None;
+
+            for event in env.events().all().events() {
+                if let ContractEventBody::V0(body) = &event.body {
+                    if body.topics.len() == 1
+                        && Symbol::try_from_val(env, &body.topics[0]) == Ok(TOPIC_MINT)
+                    {
+                        minted_event = NFTMintedEvent::try_from_val(env, &body.data).ok();
+                    }
+                }
+            }
+
+            let event = minted_event.expect("successful mint should emit nft_mint");
+            assert_eq!(event.token_id, result.token_id);
+            assert_eq!(event.clip_id, request.clip_id);
+            assert_eq!(event.creator, request.owner);
+            assert_eq!(event.owner, request.owner);
+            assert_eq!(event.metadata_uri, request.metadata_uri);
+            assert_eq!(event.timestamp, result.mint_timestamp);
+            assert!(token_storage::token_exists(env, result.token_id));
+        });
+    }
+
     #[ignore]
     #[test]
     fn first_mint_assigns_token_id_one() {
