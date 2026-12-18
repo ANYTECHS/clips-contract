@@ -19,7 +19,7 @@ pub fn set_token(env: &Env, token_id: TokenId, data: &TokenData) {
         .set(&DataKey::Token(token_id), data);
 }
 
-/// Remove all persistent entries for a token.
+/// Remove the token, metadata, and royalty records.
 /// Also removes the metadata index entry to maintain consistency.
 pub fn remove_token(env: &Env, token_id: TokenId) {
     // Get metadata URI before removing to clean up index
@@ -159,6 +159,10 @@ mod tests {
                 get_metadata(env, 1),
                 Err(Error::TokenNotFoundError(TokenNotFoundError::TokenNotFound))
             );
+            assert!(!env
+                .storage()
+                .persistent()
+                .has(&DataKey::MetadataIndex(uri)));
         });
     }
     #[ignore]

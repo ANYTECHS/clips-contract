@@ -86,20 +86,14 @@ fn revert_single_mint(env: &Env, result: &MintSuccessResponse, creator: &Address
         .persistent()
         .remove(&DataKey::PreviewVideoUri(token_id));
 
-    // 6. Remove royalty & metadata
-    env.storage()
-        .persistent()
-        .remove(&DataKey::Royalty(token_id));
+    // 6. Remove token, royalty, and metadata records (including the metadata index).
+    token_storage::remove_token(env, token_id);
     env.storage()
         .persistent()
         .remove(&DataKey::RoyaltyPercentage(token_id));
     env.storage()
         .persistent()
         .remove(&DataKey::RoyaltyRecipient(token_id));
-    env.storage()
-        .persistent()
-        .remove(&DataKey::Metadata(token_id));
-    env.storage().persistent().remove(&DataKey::Token(token_id));
 }
 
 /// Validate and execute a batch of mint requests atomically.
