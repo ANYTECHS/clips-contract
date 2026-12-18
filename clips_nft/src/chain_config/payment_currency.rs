@@ -1,4 +1,4 @@
-//! Supported Payment Currency Configuration — resolves issue #1141.
+//! Supported Payment Currency Configuration — resolves issue #1516.
 //!
 //! Allows administrators to define accepted payment currencies with deduplication and queries.
 

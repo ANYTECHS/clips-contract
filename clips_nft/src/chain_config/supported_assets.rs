@@ -1,4 +1,4 @@
-//! Supported Asset Configuration — resolves issue #1140.
+//! Supported Asset Configuration — resolves issue #1515.
 //!
 //! Maintains a list of Stellar assets supported by the contract.
 
