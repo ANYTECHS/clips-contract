@@ -109,7 +109,7 @@ fn test_marketplace_events() {
 
     let contract_id = env.register(ClipsNftContract, ());
     let client = clips_nft::ClipsNftContractClient::new(&env, &contract_id);
-    client.init(&Address::generate(&env));
+    client.init(&Address::generate(&env)).unwrap();
 
     let (seller, _recipient, token_id) = setup_env_and_mint(&env, &contract_id, 500, &token_id_addr);
     let buyer = Address::generate(&env);

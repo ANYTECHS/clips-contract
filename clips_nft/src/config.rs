@@ -327,7 +327,7 @@ mod tests {
         let admin = Address::generate(&env);
         env.mock_all_auths();
 
-        client.init(&admin);
+        client.init(&admin).unwrap();
         let initial = crate::types::Config {
             admin: admin.clone(),
             max_royalty_bps: 500,

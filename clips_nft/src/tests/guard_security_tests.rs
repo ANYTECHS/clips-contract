@@ -115,7 +115,7 @@ fn setup(platform_fee_bps: u32) -> Ctx {
     let nft = ClipCashNFTClient::new(&env, &contract_id);
 
     env.mock_all_auths();
-    nft.init(&admin);
+    nft.init(&admin).unwrap();
 
     let params = MintParams {
         owner: user.clone(),
@@ -496,7 +496,7 @@ fn mint_rejects_unauthorized_minter() {
     let contract_id = env.register(AtomicMintContract, ());
     let client = AtomicMintContractClient::new(&env, &contract_id);
     env.mock_all_auths();
-    client.init(&admin);
+    client.init(&admin).unwrap();
 
     let attacker = Address::generate(&env);
     let params = MintParams {
@@ -836,7 +836,7 @@ fn royalty_admin_guard_rejects_non_admin() {
     let contract_id = env.register(ClipCashNFT, ());
     let nft = ClipCashNFTClient::new(&env, &contract_id);
     env.mock_all_auths();
-    nft.init(&admin);
+    nft.init(&admin).unwrap();
 
     let attacker = Address::generate(&env);
     let result = nft.try_set_royalty_payments_disabled(&attacker, &true);
