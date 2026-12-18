@@ -84,6 +84,7 @@ data unless their runtime integration is added.
 | Storage scope | Key | Value | Notes |
 |---|---|---|---|
 | Instance | `DataKey::Config` | `Config` | Entire global configuration snapshot. Missing until `set_config` is called. |
+| Persistent | `ConfigKey::GlobalConfig` | `GlobalConfiguration` | Dedicated global configuration record used by `chain_config::global_config`. Stores admin, platform fee, marketplace fee, maximum batch-mint size, maximum collection size, and pause state. |
 | Instance | `DataKey::Admin` | `Address` | Primary administrator used by config authorization; initialized by `init`. |
 | Persistent | `DataKey::Administrator(address)` | `bool` | Additional administrator membership. |
 | Instance | `DataKey::DefaultRoyaltyBps` | `u32` | Separate live default royalty; getter fallback is 500 bps. |
