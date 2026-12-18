@@ -143,6 +143,18 @@ pub fn pay_royalty(
                 timestamp,
             );
 
+            // Persist the payment in the recipient's royalty payment history
+            // (issue #1542).
+            royalty_history::store_payment(
+                env,
+                token_id,
+                &recipient_cfg.recipient,
+                amount,
+                &royalty.asset_address,
+                timestamp,
+                &payment_id,
+            );
+
             // Increment cumulative token earnings (issue #835).
             royalty_earnings::increment_earnings(env, token_id, amount)?;
             // Increment cumulative creator earnings (issue #834).
