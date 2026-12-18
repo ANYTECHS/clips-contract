@@ -90,3 +90,44 @@ pub fn save_version(env: &Env, version: u32) {
 pub fn read_version(env: &Env) -> u32 {
     get_migration_version(env)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_contract(test: impl FnOnce(&Env)) {
+        let env = Env::default();
+        let contract_id = env.register_contract(None, crate::ClipCashNFT);
+        env.as_contract(&contract_id, || test(&env));
+    }
+
+    #[test]
+    fn version_record_defaults_before_first_upgrade() {
+        with_contract(|env| {
+            assert_eq!(get_migration_version(env), INITIAL_MIGRATION_VERSION);
+            assert_eq!(get_upgrade_timestamp(env), DEFAULT_UPGRADE_TIMESTAMP);
+        });
+    }
+
+    #[test]
+    fn upgrade_metadata_is_persisted_and_independently_updated() {
+        with_contract(|env| {
+            record_upgrade(env, 3, 1_700_000_123);
+            assert_eq!(
+                get_version_record(env),
+                ContractVersionRecord {
+                    migration_version: 3,
+                    upgrade_timestamp: 1_700_000_123,
+                }
+            );
+
+            store_migration_version(env, 4);
+            assert_eq!(get_migration_version(env), 4);
+            assert_eq!(get_upgrade_timestamp(env), 1_700_000_123);
+
+            store_upgrade_timestamp(env, 1_700_000_456);
+            assert_eq!(get_migration_version(env), 4);
+            assert_eq!(get_upgrade_timestamp(env), 1_700_000_456);
+        });
+    }
+}
