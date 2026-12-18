@@ -144,6 +144,9 @@ pub const TOPIC_CONFIGURATION_CATEGORY: Symbol = TOPIC_CONFIGURATION;
 /// Contract configuration updated.
 pub const TOPIC_CONFIG_UPDATED: Symbol = soroban_sdk::symbol_short!("cfg_updt");
 
+/// Contract successfully initialized.
+pub const TOPIC_CONTRACT_INITIALIZED: Symbol = soroban_sdk::symbol_short!("ctr_init");
+
 /// General security category topic.
 pub const TOPIC_SECURITY: Symbol = soroban_sdk::symbol_short!("security");
 
@@ -225,6 +228,7 @@ mod tests {
         let _ = TOPIC_APPROVAL;
         let _ = TOPIC_APPROVAL_REVOKED;
         let _ = TOPIC_CONFIG_UPDATED;
+        let _ = TOPIC_CONTRACT_INITIALIZED;
         let _ = TOPIC_PAUSE;
         let _ = TOPIC_CREATOR;
         let _ = TOPIC_OFFER_CREATED;
@@ -265,6 +269,7 @@ mod tests {
             TOPIC_APPROVAL,
             TOPIC_APPROVAL_REVOKED,
             TOPIC_CONFIG_UPDATED,
+            TOPIC_CONTRACT_INITIALIZED,
             TOPIC_PAUSE,
             TOPIC_CREATOR,
             TOPIC_OFFER_CREATED,

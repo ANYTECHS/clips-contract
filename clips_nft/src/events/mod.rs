@@ -19,6 +19,7 @@
 //! - **Approval events** — approval granted / revoked (`approval`).
 //! - **Administrative events** — configuration and pause/unpause
 //!   (`config`, `pause`, `cfg_pause`).
+//! - **Initialization events** — successful contract initialization (`initialization`).
 //! - **Batch events** — batch mint completion (`batch_mint`).
 //!
 //! # Layout
@@ -40,6 +41,7 @@
 //! ├── approval.rs         ← approval granted / revoked
 //! ├── config.rs           ← configuration updated (`cfg_updt`, issue #932)
 //! ├── pause.rs            ← contract paused / unpaused (`cfg_pause`, issue #1372)
+//! ├── initialization.rs   ← contract initialized (`ctr_init`)
 //! └── batch_mint.rs       ← batch mint completed (`btch_done`, issue #697)
 //! ```
 //!
@@ -106,6 +108,7 @@ pub mod royalty;
 // ─── Administrative / batch events ───────────────────────────────────────────
 pub mod batch_mint;
 pub mod config;
+pub mod initialization;
 pub mod pause;
 
 #[cfg(test)]
