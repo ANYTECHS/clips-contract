@@ -11,6 +11,7 @@
 //! | [`config`]        | #1153  | [`Config`] getter / setter / validator            |
 //! | [`owner`]         | #1154  | Contract owner address (save / read / update)     |
 //! | [`administrator`] | #1155  | Multi-admin set (add / remove / check)            |
+//! | [`royalty_recipient_storage`] | #1541 | Royalty recipient address (save / get / update) |
 //! | [`errors`]        | #1560  | Storage-layer error definitions                   |
 //!
 //! # Re-exports
@@ -24,6 +25,7 @@ pub mod config;
 pub mod errors;
 pub mod keys;
 pub mod owner;
+pub mod royalty_recipient_storage;
 
 // ── Convenience re-exports ────────────────────────────────────────────────────
 
@@ -35,6 +37,9 @@ pub use owner::{get_owner, save_owner, update_owner};
 
 // Administrator helpers (issue #1155)
 pub use administrator::{add_admin, is_admin, remove_admin};
+
+// Royalty recipient helpers (issue #1541)
+pub use royalty_recipient_storage::{get_recipient, save_recipient, update_recipient};
 
 // Storage-layer error type and helper constructors (issue #1560)
 pub use errors::{

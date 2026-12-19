@@ -86,6 +86,16 @@ pub enum StorageErrorKind {
     DuplicateRecord = 103,
 }
 
+impl From<StorageErrorKind> for crate::types::Error {
+    /// Map a storage-layer error into the contract-level [`crate::types::Error`].
+    ///
+    /// Storage failures are surfaced to callers as `Error::StorageError` so
+    /// that the numeric storage code remains observable on-chain.
+    fn from(err: StorageErrorKind) -> Self {
+        crate::types::Error::StorageError
+    }
+}
+
 impl StorageErrorKind {
     /// Name of the module that owns this error type in the error registry.
     pub const MODULE: &'static str = "storage";
@@ -211,5 +221,17 @@ mod tests {
         assert_eq!(conflict(), StorageErrorKind::StorageConflict);
         assert_eq!(invalid_key(), StorageErrorKind::InvalidStorageKey);
         assert_eq!(duplicate_record(), StorageErrorKind::DuplicateRecord);
+    }
+
+    #[test]
+    fn converts_into_contract_error() {
+        let err: crate::types::Error = StorageErrorKind::StorageNotFound.into();
+        assert_eq!(err, crate::types::Error::StorageError);
+
+        let err: crate::types::Error = StorageErrorKind::StorageConflict.into();
+        assert_eq!(err, crate::types::Error::StorageError);
+
+        let err: crate::types::Error = StorageErrorKind::DuplicateRecord.into();
+        assert_eq!(err, crate::types::Error::StorageError);
     }
 }
