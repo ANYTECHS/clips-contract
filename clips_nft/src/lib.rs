@@ -750,6 +750,9 @@ pub use nft_royalty_storage::{
 };
 pub mod royalty_percentage_validator;
 pub use royalty_percentage_validator::{validate_royalty_percentage, RoyaltyPercentageValidator};
+/// Reusable royalty recipient + percentage struct (issue #1462).
+pub mod royalty_info_struct;
+pub use royalty_info_struct::{new_royalty_info, validate_royalty_info};
 pub mod royalty_history;
 pub mod royalty_recipient;
 pub mod royalty_recipient_index;
