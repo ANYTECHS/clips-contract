@@ -609,6 +609,8 @@ mod tests {
         let names: Vec<&str> = payment.iter().map(|e| e.name).collect();
         assert!(names.contains(&"InsufficientPayment"));
         assert!(names.contains(&"UnsupportedAsset"));
+    }
+
     // ── Configuration errors (issue #1378) ───────────────────────────────────
 
     #[test]
