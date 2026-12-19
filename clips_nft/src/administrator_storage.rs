@@ -5,37 +5,32 @@
 //! be granted or revoked per-account.
 //!
 //! # Storage
-//! Key: `DataKey::Administrator(admin)` (persistent storage)
+//! Key: `StorageKey::Administrator(admin)` (persistent storage)
 //! Value: `bool` — `true` means the address is currently an admin.
+//!
+//! This module is a thin facade over the canonical
+//! [`crate::storage::administrator`] implementation so that there is a single
+//! persistent admin store.
 
 use soroban_sdk::{Address, Env};
-
-use crate::types::DataKey;
 
 /// Add an administrator account.
 ///
 /// Calling this function when `admin` is already an administrator is a no-op.
 pub fn add_admin(env: &Env, admin: &Address) {
-    env.storage()
-        .persistent()
-        .set(&DataKey::Administrator(admin.clone()), &true);
+    crate::storage::administrator::add_admin(env, admin);
 }
 
 /// Remove an administrator account.
 ///
 /// If `admin` was never an administrator, this function is a no-op.
 pub fn remove_admin(env: &Env, admin: &Address) {
-    env.storage()
-        .persistent()
-        .remove(&DataKey::Administrator(admin.clone()));
+    crate::storage::administrator::remove_admin(env, admin);
 }
 
 /// Check if the address is currently an administrator.
 pub fn is_admin(env: &Env, admin: &Address) -> bool {
-    env.storage()
-        .persistent()
-        .get(&DataKey::Administrator(admin.clone()))
-        .unwrap_or(false)
+    crate::storage::administrator::is_admin(env, admin)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
