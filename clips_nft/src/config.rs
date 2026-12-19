@@ -44,28 +44,7 @@ pub struct Config {
 pub fn set_config(env: &Env, config: Config, updater: Address) -> Result<(), Error> {
     crate::config_guard::require_config_admin(env, &updater)?;
 
-    if config.platform_fee_bps > crate::platform_fee::MAX_PLATFORM_FEE_BPS {
-        return Err(Error::InvalidBasisPoints);
-    }
-    if config.default_royalty_bps > crate::default_royalty::MAX_ROYALTY_BPS {
-        return Err(Error::InvalidBasisPoints);
-    }
-    // Validate combined royalty + platform fee don't exceed 100%
-    crate::transaction_deduction_validator::validate_total_deduction_bps(
-        config.default_royalty_bps,
-        config.platform_fee_bps,
-    )?;
-    if config.max_batch_mint_size < 1 || config.max_batch_mint_size > 100 {
-        return Err(Error::InvalidConfig);
-    }
-    if config.max_batch_transfer_size < 1
-        || config.max_batch_transfer_size > crate::storage_constants::MAX_BATCH_TRANSFER_SIZE_LIMIT
-    {
-        return Err(Error::InvalidConfig);
-    }
-    if config.max_collection_size < 1 || config.max_collection_size > 100_000 {
-        return Err(Error::InvalidConfig);
-    }
+    crate::config_validator::validate_config(env, &config)?;
 
     let old = get_config(env);
 
@@ -165,30 +144,7 @@ impl ConfigService {
     }
 
     pub fn validate_update(config: &Config) -> Result<(), Error> {
-        if config.platform_fee_bps > crate::platform_fee::MAX_PLATFORM_FEE_BPS {
-            return Err(Error::InvalidBasisPoints);
-        }
-        if config.default_royalty_bps > crate::default_royalty::MAX_ROYALTY_BPS {
-            return Err(Error::InvalidBasisPoints);
-        }
-        // Validate combined royalty + platform fee don't exceed 100%
-        crate::transaction_deduction_validator::validate_total_deduction_bps(
-            config.default_royalty_bps,
-            config.platform_fee_bps,
-        )?;
-        if config.max_batch_mint_size < 1 || config.max_batch_mint_size > 100 {
-            return Err(Error::InvalidConfig);
-        }
-        if config.max_batch_transfer_size < 1
-            || config.max_batch_transfer_size
-                > crate::storage_constants::MAX_BATCH_TRANSFER_SIZE_LIMIT
-        {
-            return Err(Error::InvalidConfig);
-        }
-        if config.max_collection_size < 1 || config.max_collection_size > 100_000 {
-            return Err(Error::InvalidConfig);
-        }
-        Ok(())
+        crate::config_validator::validate_config_fields(config)
     }
 
     pub fn update_config(env: &Env, config: Config, updater: Address) -> Result<(), Error> {
