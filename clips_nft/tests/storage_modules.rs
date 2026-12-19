@@ -148,6 +148,9 @@ fn storage_serializer_handles_empty_and_invalid_input() {
     // Error type is exposed and comparable.
     let err = SerializerError::InvalidData;
     assert_eq!(err, SerializerError::InvalidData);
+}
+
+#[test]
 fn instance_storage_handles_multiple_keys_independently() {
     let env = Env::default();
     let contract_id = env.register_contract(None, AtomicMintContract);
@@ -437,5 +440,193 @@ fn storage_has_reflects_presence_after_operations() {
         assert!(env.storage().persistent().has(&key));
         env.storage().persistent().remove(&key);
         assert!(!env.storage().persistent().has(&key));
+    });
+}
+
+#[test]
+fn storage_facade_round_trips_u32_in_instance_storage() {
+    use clips_nft::storage::{get, has, remove, set};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        let key = StorageKey::NextTokenId;
+
+        assert!(!has(&env, &key));
+        assert!(get::<u32>(&env, &key).is_err());
+
+        set(&env, &key, &42u32);
+        assert!(has(&env, &key));
+        assert_eq!(get::<u32>(&env, &key).unwrap(), 42);
+
+        set(&env, &key, &43u32);
+        assert_eq!(get::<u32>(&env, &key).unwrap(), 43);
+
+        remove(&env, &key);
+        assert!(!has(&env, &key));
+        assert!(get::<u32>(&env, &key).is_err());
+    });
+}
+
+#[test]
+fn storage_facade_round_trips_address_in_instance_storage() {
+    use clips_nft::storage::{get, has, remove, set};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+    let owner = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        let key = StorageKey::Admin;
+
+        assert!(!has(&env, &key));
+        set(&env, &key, &owner);
+        assert!(has(&env, &key));
+        assert_eq!(get::<Address>(&env, &key).unwrap(), owner);
+
+        remove(&env, &key);
+        assert!(!has(&env, &key));
+        assert!(get::<Address>(&env, &key).is_err());
+    });
+}
+
+#[test]
+fn storage_facade_round_trips_bool_in_instance_storage() {
+    use clips_nft::storage::{get, has, remove, set};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        let key = StorageKey::NextTokenId;
+
+        set(&env, &key, &false);
+        assert!(has(&env, &key));
+        assert!(!get::<bool>(&env, &key).unwrap());
+
+        set(&env, &key, &true);
+        assert!(get::<bool>(&env, &key).unwrap());
+
+        remove(&env, &key);
+        assert!(!has(&env, &key));
+        assert!(get::<bool>(&env, &key).is_err());
+    });
+}
+
+#[test]
+fn storage_facade_get_missing_key_returns_storage_not_found() {
+    use clips_nft::storage::{get, StorageError};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        let key = StorageKey::NextTokenId;
+
+        let result = get::<u32>(&env, &key);
+        assert_eq!(result, Err(StorageError::StorageNotFound));
+
+        let result = get::<Address>(&env, &key);
+        assert_eq!(result, Err(StorageError::StorageNotFound));
+    });
+}
+
+#[test]
+fn storage_facade_has_reflects_presence_after_set_and_remove() {
+    use clips_nft::storage::{has, remove, set};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        let key = StorageKey::NextTokenId;
+
+        assert!(!has(&env, &key));
+        set(&env, &key, &1u32);
+        assert!(has(&env, &key));
+        remove(&env, &key);
+        assert!(!has(&env, &key));
+        // Removing a missing key is a no-op.
+        remove(&env, &key);
+        assert!(!has(&env, &key));
+    });
+}
+
+#[test]
+fn storage_owner_module_saves_and_gets_owner() {
+    use clips_nft::storage::owner::{get_owner, save_owner};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+    let owner = Address::generate(&env);
+    let new_owner = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        assert!(get_owner(&env).is_err());
+
+        save_owner(&env, &owner);
+        assert_eq!(get_owner(&env).unwrap(), owner);
+
+        save_owner(&env, &new_owner);
+        assert_eq!(get_owner(&env).unwrap(), new_owner);
+    });
+}
+
+#[test]
+fn storage_administrator_module_adds_and_checks_admins() {
+    use clips_nft::storage::administrator::{add_admin, is_admin};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+    let admin = Address::generate(&env);
+    let other = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        assert!(!is_admin(&env, &admin));
+
+        add_admin(&env, &admin);
+        assert!(is_admin(&env, &admin));
+        assert!(!is_admin(&env, &other));
+    });
+}
+
+#[test]
+fn storage_config_module_sets_and_gets_config() {
+    use clips_nft::storage::config::{get_config, set_config};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        assert!(get_config(&env).is_err());
+
+        set_config(&env, &1_000u32);
+        assert_eq!(get_config(&env).unwrap(), 1_000u32);
+
+        set_config(&env, &2_000u32);
+        assert_eq!(get_config(&env).unwrap(), 2_000u32);
+    });
+}
+
+#[test]
+fn storage_feature_modules_are_accessible_via_storage_root() {
+    // Ensure the feature modules are re-exported from the storage root.
+    use clips_nft::storage::{administrator, config, owner};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+    let owner_addr = Address::generate(&env);
+    let admin_addr = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        owner::save_owner(&env, &owner_addr);
+        assert_eq!(owner::get_owner(&env).unwrap(), owner_addr);
+
+        administrator::add_admin(&env, &admin_addr);
+        assert!(administrator::is_admin(&env, &admin_addr));
+
+        config::set_config(&env, &500u32);
+        assert_eq!(config::get_config(&env).unwrap(), 500u32);
     });
 }
