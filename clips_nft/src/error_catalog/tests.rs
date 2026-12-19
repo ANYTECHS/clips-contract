@@ -111,6 +111,30 @@ fn error_names_match_discriminants() {
     }
 }
 
+#[test]
+fn token_not_found_contract_error_matches_registry_code() {
+    let contract_error = crate::types::Error::TokenNotFound;
+    assert_eq!(contract_error as u32, TokenNotFoundError::CODE);
+
+    let registered = crate::error_infrastructure::error_code(contract_error as u32)
+        .expect("TokenNotFound must be registered");
+    assert_eq!(registered.name, TokenNotFoundError::NAME);
+    assert_eq!(registered.module, TokenNotFoundError::MODULE);
+
+    let env = soroban_sdk::Env::default();
+    let contract_id = env.register(crate::AtomicMintContract, ());
+    env.as_contract(&contract_id, || {
+        assert!(matches!(
+            crate::token_storage::get_token(&env, 404),
+            Err(crate::types::Error::TokenNotFound)
+        ));
+        assert_eq!(
+            crate::token_owner_storage::get_owner(&env, 404),
+            Err(contract_error)
+        );
+    });
+}
+
 // ── Error helper functions ────────────────────────────────────────────────────
 
 #[test]

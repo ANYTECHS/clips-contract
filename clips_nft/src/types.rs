@@ -752,7 +752,7 @@ pub enum Error {
     Unauthorized = 3,
     ContractPaused = 4,
     NotPaused = 5,
-    TokenNotFound = 6,
+    TokenNotFound = 230,
     ClipAlreadyMinted = 7,
     SignerNotSet = 8,
     InvalidSignature = 9,
