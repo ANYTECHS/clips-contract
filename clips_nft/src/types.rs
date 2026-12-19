@@ -463,6 +463,8 @@ pub struct BatchMintResponse {
 pub enum DataKey {
     Admin,
     PendingOwner,
+    /// Contract owner recorded during initialization (issue #1467).
+    ContractOwner,
     NextTokenId,
     /// Auto-increment counter for the next marketplace listing ID.
     NextListingId,
