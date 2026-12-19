@@ -84,6 +84,7 @@ impl ClipCashNFT {
             &env,
             &String::from_str(&env, crate::collection_info::DEFAULT_SYMBOL),
         );
+        Ok(())
     }
 
     pub fn get_collection_symbol(env: Env) -> String {
@@ -97,7 +98,6 @@ impl ClipCashNFT {
     /// Return the semantic version of the deployed contract.
     pub fn get_contract_version(env: Env) -> String {
         crate::contract_version::get_contract_version(&env)
-        Ok(())
     }
 
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
@@ -215,10 +215,15 @@ pub use error_infrastructure::InitializationError as InitError;
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
-pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
-pub use crate::metadata::{MetadataAttribute, MetadataAttributeDisplayType};
 pub use crate::metadata::{
-    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    AnimationMetadata,
+    Attribute,
+    ClipMetadata,
+    CollectionMetadata,
+    CreatorMetadata,
+    MetadataAttribute,
+    MetadataImage,
+    RoyaltyMetadata,
     TokenMetadata,
 };
 
@@ -381,13 +386,13 @@ pub use storage_guard::{
 };
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
-pub mod metadata;
+
 pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
 
 // ─── Metadata types (issue #1568) ─────────────────────────────────────────────
 /// Base metadata module — manages all NFT metadata structures, helpers, and
 /// validation logic (issue #1568).
-pub mod metadata;
+
 pub use crate::metadata::{
     get_metadata, set_metadata, update_metadata, validate_metadata, Attribute, ClipMetadata,
     CreatorMetadata, MetadataImage, MetadataValidationError, TokenMetadata,
