@@ -38,8 +38,14 @@ pub use config_validator::{
     validate_royalty_bps, validate_uri, MAX_COLLECTION_LIMIT,
 };
 pub use payment_currency::{add_currency, get_currencies, is_supported, remove_currency};
-pub use treasury_wallet::{get_treasury_wallet, set_treasury_wallet};
 pub use token_counter::{get_token_counter, increment_token_counter, reset_token_counter};
+// ─── Chain configuration: minting/burning fees, treasury & emergency admin ────
+pub use chain_config::minting_fee::{get_minting_fee, set_minting_fee};
+pub use chain_config::burning_fee::{get_burning_fee, set_burning_fee};
+pub use chain_config::treasury_wallet::{get_treasury_wallet, set_treasury_wallet};
+pub use chain_config::emergency_admin::{
+    clear_emergency_admin, get_emergency_admin, is_emergency_admin, set_emergency_admin,
+};
 pub use token_owner::{get_token_owner, set_token_owner};
 pub use types::{DataKey, Error, MintEvent, Royalty, RoyaltyInfo, TokenData, TokenId};
 
@@ -117,6 +123,72 @@ impl ClipCashNFT {
 
     pub fn get_config(env: Env) -> crate::types::Config {
         crate::storage::config::get_config(&env)
+    }
+
+    // ── Minting fee configuration (issue #1507) ──────────────────────────────
+
+    /// Return the configured minting fee in basis points.
+    pub fn get_minting_fee(env: Env) -> u32 {
+        crate::chain_config::minting_fee::get_minting_fee(&env)
+    }
+
+    /// Set the minting fee in basis points (admin only).
+    pub fn set_minting_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::minting_fee::set_minting_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Burning fee configuration (issue #1508) ──────────────────────────────
+
+    /// Return the configured burning fee in basis points.
+    pub fn get_burning_fee(env: Env) -> u32 {
+        crate::chain_config::burning_fee::get_burning_fee(&env)
+    }
+
+    /// Set the burning fee in basis points (admin only).
+    pub fn set_burning_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::burning_fee::set_burning_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Treasury wallet configuration (issue #1509) ──────────────────────────
+
+    /// Return the configured treasury wallet address, if any.
+    pub fn get_treasury_wallet(env: Env) -> Option<Address> {
+        crate::chain_config::treasury_wallet::get_treasury_wallet(&env)
+    }
+
+    /// Set the treasury wallet address (admin only).
+    pub fn set_treasury_wallet(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::treasury_wallet::set_treasury_wallet(&env, &admin, &wallet)
+    }
+
+    // ── Emergency admin wallet configuration (issue #1510) ───────────────────
+
+    /// Return the configured emergency admin wallet address, if any.
+    pub fn get_emergency_admin(env: Env) -> Option<Address> {
+        crate::chain_config::emergency_admin::get_emergency_admin(&env)
+    }
+
+    /// Set the emergency admin wallet address (admin only).
+    pub fn set_emergency_admin(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::set_emergency_admin(&env, &admin, &wallet)
+    }
+
+    /// Clear the emergency admin wallet address (admin only).
+    pub fn clear_emergency_admin(env: Env, admin: Address) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::clear_emergency_admin(&env, &admin)
+    }
+
+    /// Return whether `wallet` is the configured emergency admin.
+    pub fn is_emergency_admin(env: Env, wallet: Address) -> bool {
+        crate::chain_config::emergency_admin::is_emergency_admin(&env, &wallet)
     }
 
     pub fn set_config(
@@ -984,6 +1056,72 @@ impl ClipsNftContract {
 
     pub fn get_config(env: Env) -> Option<crate::config::Config> {
         config::get_config(&env)
+    }
+
+    // ── Minting fee configuration (issue #1507) ──────────────────────────────
+
+    /// Return the configured minting fee in basis points.
+    pub fn get_minting_fee(env: Env) -> u32 {
+        crate::chain_config::minting_fee::get_minting_fee(&env)
+    }
+
+    /// Set the minting fee in basis points (admin only).
+    pub fn set_minting_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::minting_fee::set_minting_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Burning fee configuration (issue #1508) ──────────────────────────────
+
+    /// Return the configured burning fee in basis points.
+    pub fn get_burning_fee(env: Env) -> u32 {
+        crate::chain_config::burning_fee::get_burning_fee(&env)
+    }
+
+    /// Set the burning fee in basis points (admin only).
+    pub fn set_burning_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::burning_fee::set_burning_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Treasury wallet configuration (issue #1509) ──────────────────────────
+
+    /// Return the configured treasury wallet address, if any.
+    pub fn get_treasury_wallet(env: Env) -> Option<Address> {
+        crate::chain_config::treasury_wallet::get_treasury_wallet(&env)
+    }
+
+    /// Set the treasury wallet address (admin only).
+    pub fn set_treasury_wallet(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::treasury_wallet::set_treasury_wallet(&env, &admin, &wallet)
+    }
+
+    // ── Emergency admin wallet configuration (issue #1510) ───────────────────
+
+    /// Return the configured emergency admin wallet address, if any.
+    pub fn get_emergency_admin(env: Env) -> Option<Address> {
+        crate::chain_config::emergency_admin::get_emergency_admin(&env)
+    }
+
+    /// Set the emergency admin wallet address (admin only).
+    pub fn set_emergency_admin(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::set_emergency_admin(&env, &admin, &wallet)
+    }
+
+    /// Clear the emergency admin wallet address (admin only).
+    pub fn clear_emergency_admin(env: Env, admin: Address) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::clear_emergency_admin(&env, &admin)
+    }
+
+    /// Return whether `wallet` is the configured emergency admin.
+    pub fn is_emergency_admin(env: Env, wallet: Address) -> bool {
+        crate::chain_config::emergency_admin::is_emergency_admin(&env, &wallet)
     }
 
     pub fn set_config(
