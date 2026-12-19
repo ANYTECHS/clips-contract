@@ -6,7 +6,8 @@
 //! ## Overview
 //!
 //! The metadata module provides:
-//! - **Types**: Core metadata structures (`Attribute`, `ClipMetadata`, `TokenMetadata`)
+//! - **Types**: Core metadata structures (`Attribute`, `ClipMetadata`, `TokenMetadata`,
+//!   `CreatorMetadata`, `RoyaltyMetadata`, `CollectionMetadata`)
 //! - **Validation**: URL protocol validation, metadata field validation
 //! - **Storage**: Metadata persistence and retrieval operations
 //! - **Helpers**: Utility functions for metadata manipulation and JSON generation
@@ -17,14 +18,25 @@
 //! - `validation.rs` - Metadata validation logic
 //! - `storage.rs` - Metadata storage operations
 //! - `helpers.rs` - Utility functions for metadata operations
+//! - `errors.rs` - Metadata error definitions
+//! - `constants.rs` - Metadata constants and limits
+//! - `metadata_builder.rs` - Builder utilities for constructing metadata
 //!
 //! ## Usage
 //!
 //! ```rust,ignore
-//! use crate::metadata::{ClipMetadata, validate_metadata_uri, save_metadata};
+//! use crate::metadata::{
+//!     ClipMetadata, ClipMetadataBuilder, MetadataError, validate_metadata_uri, save_metadata,
+//! };
 //!
 //! // Validate a metadata URL
 //! validate_metadata_uri(&env, &uri)?;
+//!
+//! // Build metadata using the builder
+//! let metadata = ClipMetadataBuilder::new()
+//!     .name("My Clip")
+//!     .description("A clip NFT")
+//!     .build();
 //!
 //! // Save metadata for a token
 //! save_metadata(&env, token_id, &uri);
@@ -41,7 +53,17 @@ pub mod types;
 pub mod validation;
 
 // Re-export public types
-pub use types::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
+pub use types::{
+    AnimationMetadata,
+    Attribute,
+    ClipMetadata,
+    CollectionMetadata,
+    CreatorMetadata,
+    MetadataAttribute,
+    MetadataImage,
+    RoyaltyMetadata,
+    TokenMetadata,
+};
 
 // Re-export metadata errors
 pub use errors::MetadataError;
@@ -51,13 +73,19 @@ pub use constants::*;
 
 // Re-export validation functions
 pub use validation::{
-    validate_animation_url, validate_attributes, validate_description, validate_external_url,
-    validate_image_url, validate_metadata_image, validate_metadata_uri, validate_url,
+    validate_animation_metadata, validate_animation_url, validate_attributes,
+    validate_clip_metadata, validate_collection_metadata, validate_creator_metadata,
+    validate_description, validate_external_url, validate_image_url,
+    validate_metadata, validate_metadata_image, validate_metadata_uri,
+    validate_royalty_metadata, validate_token_metadata, validate_url,
     SUPPORTED_PROTOCOLS,
 };
 
 // Re-export storage functions
-pub use storage::{get_metadata, metadata_exists, remove_metadata, save_metadata, update_metadata};
+pub use storage::{
+    get_metadata, metadata_exists, remove_metadata, save_metadata, save_validated_metadata,
+    update_metadata,
+};
 
 // Re-export helper functions
 pub use helpers::{

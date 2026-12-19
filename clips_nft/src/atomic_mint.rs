@@ -277,16 +277,15 @@ pub struct AtomicMintContract;
 #[cfg(not(target_arch = "wasm32"))]
 #[contractimpl]
 impl AtomicMintContract {
-    pub fn init(env: Env, admin: Address) {
-        if env.storage().instance().has(&DataKey::Admin) {
-            panic!("already initialized");
-        }
+    pub fn init(env: Env, admin: Address) -> Result<(), Error> {
+        crate::init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::NextTokenId, &0u32);
         env.storage().instance().set(
             &DataKey::NextBatchId,
             &crate::storage_constants::DEFAULT_NEXT_BATCH_ID,
         );
+        Ok(())
     }
 
     pub fn mint(env: Env, params: MintParams) -> Result<TokenId, Error> {
@@ -497,7 +496,7 @@ mod tests {
         let admin = Address::generate(&env);
         let contract_id = env.register(AtomicMintContract, ());
         let client = AtomicMintContractClient::new(&env, &contract_id);
-        client.init(&admin);
+        client.init(&admin).unwrap();
         (env, contract_id, client)
     }
 

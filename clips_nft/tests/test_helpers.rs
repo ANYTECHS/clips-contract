@@ -40,7 +40,7 @@ pub fn setup() -> TestContext<'static> {
     let env: &'static Env = Box::leak(Box::new(env));
 
     let client = ClipsNftContractClient::new(env, &contract_id);
-    client.init(&admin);
+    client.init(&admin).unwrap();
 
     TestContext {
         env,

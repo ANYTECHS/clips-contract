@@ -6,9 +6,12 @@
 use soroban_sdk::{Env, String, Vec};
 
 use crate::metadata::constants::*;
-use crate::metadata::types::{Attribute, MetadataImage};
+use crate::metadata::types::{
+    AnimationMetadata, Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata,
+    MetadataImage, RoyaltyMetadata, TokenMetadata,
+};
+use crate::storage_constants::MAX_ROYALTY_BPS;
 use crate::types::Error;
-use alloc::format;
 
 /// Supported URL protocols for metadata URIs and media fields.
 ///
@@ -35,18 +38,25 @@ pub const SUPPORTED_PROTOCOLS: &[&str] = &["https://", "ipfs://", "ar://"];
 /// validate_url(&env, &String::from_str(&env, "ipfs://QmHash"))?;
 /// ```
 pub fn validate_url(_env: &Env, url: &String) -> Result<(), Error> {
-    if url.is_empty() {
+    let bytes = url.to_bytes();
+    if bytes.is_empty() {
         return Err(Error::MalformedUrl);
     }
 
-    let url_str = alloc::format!("{:?}", url);
+    let supported_prefix = SUPPORTED_PROTOCOLS.iter().find(|protocol| {
+        let prefix = protocol.as_bytes();
+        bytes.len() > prefix.len() as u32
+            && prefix.iter().enumerate().all(|(index, expected)| {
+                bytes.get(index as u32) == Some(*expected)
+            })
+    });
 
-    let has_valid_protocol = SUPPORTED_PROTOCOLS
-        .iter()
-        .any(|protocol| url_str.starts_with(protocol));
-
-    if !has_valid_protocol {
+    if supported_prefix.is_none() {
         return Err(Error::UnsupportedProtocol);
+    }
+
+    if bytes.iter().any(|byte| byte <= b' ' || byte == 0x7f) {
+        return Err(Error::MalformedUrl);
     }
 
     Ok(())
@@ -71,7 +81,7 @@ pub fn validate_metadata_uri(env: &Env, uri: &String) -> Result<(), Error> {
         return Err(Error::InvalidURI);
     }
 
-    validate_url(env, uri)
+    validate_url(env, uri).map_err(|_| Error::InvalidURI)
 }
 
 /// Validates an image URL (optional field).
@@ -191,6 +201,65 @@ pub fn validate_metadata_image(env: &Env, image: &MetadataImage) -> Result<(), E
     Ok(())
 }
 
+/// Validates an `AnimationMetadata` struct.
+///
+/// # Arguments
+/// * `env`       – The Soroban environment
+/// * `animation` – The `AnimationMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidURI)` if `animation_url` is empty, too long, or has an
+///   unsupported protocol, or if `media_type` is empty / too long
+/// - `Err(Error::InvalidDuration)` if `duration` is zero or exceeds
+///   `MAX_ANIMATION_DURATION`
+///
+/// # Validation Rules
+/// - `animation_url` must be non-empty, ≤ 512 characters, and use `https://`,
+///   `ipfs://`, or `ar://`
+/// - `media_type` must be non-empty and ≤ `MAX_MIME_TYPE_LENGTH` (64) characters
+/// - `duration` must be between `1` and `MAX_ANIMATION_DURATION` seconds
+/// - `preview_url`, when present, must be non-empty, ≤ 512 characters, and use
+///   a supported protocol
+pub fn validate_animation_metadata(
+    env: &Env,
+    animation: &AnimationMetadata,
+) -> Result<(), Error> {
+    // Validate animation_url
+    if animation.animation_url.is_empty() {
+        return Err(Error::InvalidURI);
+    }
+    if animation.animation_url.len() > MAX_URI_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+    validate_url(env, &animation.animation_url)?;
+
+    // Validate media_type
+    if animation.media_type.is_empty() {
+        return Err(Error::InvalidURI);
+    }
+    if animation.media_type.len() > MAX_MIME_TYPE_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    // Validate duration (seconds)
+    if animation.duration == 0 || animation.duration > MAX_ANIMATION_DURATION {
+        return Err(Error::InvalidDuration);
+    }
+
+    // Validate optional preview_url
+    if let Some(ref preview_url) = animation.preview_url {
+        if !preview_url.is_empty() {
+            if preview_url.len() > MAX_URI_LENGTH {
+                return Err(Error::InvalidURI);
+            }
+            validate_url(env, preview_url)?;
+        }
+    }
+
+    Ok(())
+}
+
 /// Validates an array of attributes.
 ///
 /// # Arguments
@@ -225,6 +294,123 @@ pub fn validate_attributes(attributes: &Vec<Attribute>) -> Result<(), Error> {
     }
 
     Ok(())
+}
+
+/// Validates a `CreatorMetadata` struct.
+///
+/// # Arguments
+/// * `env`     – The Soroban environment
+/// * `creator` – The `CreatorMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidAddress)` if the creator address is the contract's own address
+/// - `Err(Error::InvalidURI)` if the display name is too long
+///
+/// # Validation Rules
+/// - `address` must not be the contract's own address
+/// - `display_name`, when present, must be ≤ `MAX_DISPLAY_NAME_LENGTH` characters
+pub fn validate_creator_metadata(env: &Env, creator: &CreatorMetadata) -> Result<(), Error> {
+    if creator.creator_address == env.current_contract_address() {
+        return Err(Error::InvalidAddress);
+    }
+
+    if let Some(ref name) = creator.display_name {
+        if name.is_empty() || name.len() > MAX_DISPLAY_NAME_LENGTH {
+            return Err(Error::InvalidURI);
+        }
+    }
+
+    Ok(())
+}
+
+/// Validates a `RoyaltyMetadata` struct.
+///
+/// # Arguments
+/// * `royalty` – The `RoyaltyMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidAddress)` if the recipient address is invalid
+/// - `Err(Error::InvalidRoyalty)` if the percentage is out of bounds
+///
+/// # Validation Rules
+/// - `recipient` must be a valid, non-zero address
+/// - `percentage` must be within `0..=MAX_ROYALTY_BPS` basis points
+pub fn validate_royalty_metadata(royalty: &RoyaltyMetadata) -> Result<(), Error> {
+    // Soroban Address values are validated by the host when constructed.
+    if royalty.percentage > MAX_ROYALTY_BPS {
+        return Err(Error::InvalidRoyalty);
+    }
+
+    Ok(())
+}
+
+/// Validates a `CollectionMetadata` struct.
+///
+/// # Arguments
+/// * `env`        – The Soroban environment
+/// * `collection` – The `CollectionMetadata` to validate
+///
+/// # Returns
+/// - `Ok(())` if all fields are valid
+/// - `Err(Error::InvalidURI)` if name/symbol are empty or too long, or the
+///   description/banner URI is invalid
+///
+/// # Validation Rules
+/// - `name` must be non-empty and ≤ `MAX_COLLECTION_NAME_LENGTH` characters
+/// - `symbol` must be non-empty and ≤ `MAX_SYMBOL_LENGTH` characters
+/// - `description`, when present, must be ≤ `MAX_DESCRIPTION_LENGTH` characters
+/// - `banner_uri`, when present, must be a valid URI
+pub fn validate_collection_metadata(
+    env: &Env,
+    collection: &CollectionMetadata,
+) -> Result<(), Error> {
+    if collection.name.is_empty() || collection.name.len() > MAX_COLLECTION_NAME_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    if collection.symbol.is_empty() || collection.symbol.len() > MAX_SYMBOL_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    if collection.description.len() > MAX_DESCRIPTION_LENGTH {
+        return Err(Error::InvalidURI);
+    }
+
+    if !collection.banner_uri.is_empty() {
+        validate_metadata_uri(env, &collection.banner_uri)?;
+    }
+
+    Ok(())
+}
+
+/// Validate every field of the marketplace-facing token metadata object.
+pub fn validate_token_metadata(env: &Env, metadata: &TokenMetadata) -> Result<(), Error> {
+    validate_metadata_uri(env, &metadata.metadata_uri)?;
+    validate_image_url(env, &metadata.image)?;
+    validate_animation_url(env, &metadata.animation_url)?;
+    validate_description(&metadata.description)?;
+    validate_external_url(env, &metadata.external_url)?;
+    validate_attributes(&metadata.attributes)
+}
+
+/// Validate the complete clip metadata record before it is persisted.
+pub fn validate_clip_metadata(env: &Env, metadata: &ClipMetadata) -> Result<(), Error> {
+    validate_metadata_uri(env, &metadata.metadata_uri)?;
+    validate_image_url(env, &metadata.image)?;
+    if let Some(ref thumbnail) = metadata.thumbnail {
+        validate_metadata_image(env, thumbnail)?;
+    }
+    validate_animation_url(env, &metadata.animation_url)?;
+    validate_description(&metadata.description)?;
+    validate_external_url(env, &metadata.external_url)?;
+    validate_attributes(&metadata.attributes)
+}
+
+/// Canonical metadata validation entry point used before storage.
+pub fn validate_metadata(env: &Env, metadata: &TokenMetadata) -> Result<(), Error> {
+    validate_token_metadata(env, metadata)
 }
 
 #[cfg(test)]
@@ -330,8 +516,22 @@ mod tests {
     #[test]
     fn test_validate_metadata_uri_max_length_ok() {
         let env = Env::default();
-        let max_uri = String::from_str(&env, &"a".repeat(512));
+        let max_uri = String::from_str(&env, &format!("https://{}", "a".repeat(504)));
         assert!(validate_metadata_uri(&env, &max_uri).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_url_protocol_only_fails() {
+        let env = Env::default();
+        let url = String::from_str(&env, "https://");
+        assert_eq!(validate_url(&env, &url), Err(Error::MalformedUrl));
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_metadata_uri_protocol_only_fails() {
+        let env = Env::default();
+        let uri = String::from_str(&env, "ipfs://");
+        assert_eq!(validate_metadata_uri(&env, &uri), Err(Error::InvalidURI));
     }
     #[ignore]
     #[test]
@@ -380,6 +580,13 @@ mod tests {
         let image = Some(String::from_str(&env, ""));
         assert!(validate_image_url(&env, &image).is_ok());
     }
+    #[ignore]
+    #[test]
+    fn test_validate_image_url_malformed_protocol_only_fails() {
+        let env = Env::default();
+        let image = Some(String::from_str(&env, "https://"));
+        assert_eq!(validate_image_url(&env, &image), Err(Error::MalformedUrl));
+    }
 
     // ========== validate_animation_url tests ==========
     #[ignore]
@@ -413,6 +620,13 @@ mod tests {
         let anim = Some(long_url);
         assert_eq!(validate_animation_url(&env, &anim), Err(Error::InvalidURI));
     }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_url_empty_string_ok() {
+        let env = Env::default();
+        let anim = Some(String::from_str(&env, ""));
+        assert!(validate_animation_url(&env, &anim).is_ok());
+    }
 
     // ========== validate_external_url tests ==========
     #[ignore]
@@ -445,6 +659,13 @@ mod tests {
         let long_url = String::from_str(&env, &format!("https://example.com/{}", "a".repeat(500)));
         let ext = Some(long_url);
         assert_eq!(validate_external_url(&env, &ext), Err(Error::InvalidURI));
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_external_url_empty_string_ok() {
+        let env = Env::default();
+        let ext = Some(String::from_str(&env, ""));
+        assert!(validate_external_url(&env, &ext).is_ok());
     }
 
     // ========== validate_description tests ==========
@@ -776,7 +997,10 @@ mod tests {
             width: 640,
             height: 480,
         };
-        assert!(validate_metadata_image(&env, &image).is_err());
+        assert_eq!(
+            validate_metadata_image(&env, &image),
+            Err(Error::UnsupportedProtocol)
+        );
     }
     #[ignore]
     #[test]
@@ -819,5 +1043,224 @@ mod tests {
             height: 480,
         };
         assert!(validate_metadata_image(&env, &image).is_ok());
+    }
+
+    // ========== validate_animation_metadata tests ==========
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_valid_https() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: Some(String::from_str(&env, "https://example.com/preview.jpg")),
+        };
+        assert!(validate_animation_metadata(&env, &animation).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_valid_ipfs_no_preview() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "ipfs://QmVideoHash"),
+            media_type: String::from_str(&env, "video/webm"),
+            duration: 1,
+            preview_url: None,
+        };
+        assert!(validate_animation_metadata(&env, &animation).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_empty_url_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, ""),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_url_too_long_fails() {
+        let env = Env::default();
+        let long_url = String::from_str(&env, &format!("https://example.com/{}", "a".repeat(500)));
+        let animation = AnimationMetadata {
+            animation_url: long_url,
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_unsupported_protocol_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "ftp://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::UnsupportedProtocol)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_empty_media_type_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, ""),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_media_type_too_long_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, &"a".repeat(65)),
+            duration: 30,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidURI)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_zero_duration_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 0,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidDuration)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_duration_too_long_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: MAX_ANIMATION_DURATION + 1,
+            preview_url: None,
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::InvalidDuration)
+        );
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_max_duration_ok() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: MAX_ANIMATION_DURATION,
+            preview_url: None,
+        };
+        assert!(validate_animation_metadata(&env, &animation).is_ok());
+    }
+    #[ignore]
+    #[test]
+    fn test_validate_animation_metadata_invalid_preview_url_fails() {
+        let env = Env::default();
+        let animation = AnimationMetadata {
+            animation_url: String::from_str(&env, "https://example.com/clip.mp4"),
+            media_type: String::from_str(&env, "video/mp4"),
+            duration: 30,
+            preview_url: Some(String::from_str(&env, "ftp://example.com/preview.jpg")),
+        };
+        assert_eq!(
+            validate_animation_metadata(&env, &animation),
+            Err(Error::UnsupportedProtocol)
+        );
+    }
+}
+
+#[cfg(test)]
+mod issue_1474_tests {
+    use super::*;
+    use soroban_sdk::{Env, String};
+
+    #[test]
+    fn accepts_valid_token_metadata_before_storage() {
+        let env = Env::default();
+        let metadata = TokenMetadata::new(&env, String::from_str(&env, "ipfs://metadata"));
+        assert_eq!(validate_metadata(&env, &metadata), Ok(()));
+    }
+
+    #[test]
+    fn rejects_missing_or_unsupported_metadata_uri() {
+        let env = Env::default();
+        let missing = TokenMetadata::new(&env, String::from_str(&env, ""));
+        let unsupported = TokenMetadata::new(&env, String::from_str(&env, "ftp://metadata"));
+        assert_eq!(validate_metadata(&env, &missing), Err(Error::InvalidURI));
+        assert_eq!(validate_metadata(&env, &unsupported), Err(Error::InvalidURI));
+    }
+
+    #[test]
+    fn rejects_invalid_optional_image_uri() {
+        let env = Env::default();
+        let mut metadata = TokenMetadata::new(&env, String::from_str(&env, "https://example.com/meta.json"));
+        metadata.image = Some(String::from_str(&env, "ftp://example.com/image.png"));
+        assert!(validate_token_metadata(&env, &metadata).is_err());
+    }
+
+    #[test]
+    fn rejects_royalty_percentage_above_one_hundred_percent() {
+        let env = Env::default();
+        let royalty = RoyaltyMetadata {
+            recipient: soroban_sdk::Address::generate(&env),
+            percentage: MAX_ROYALTY_BPS + 1,
+        };
+        assert_eq!(validate_royalty_metadata(&royalty), Err(Error::InvalidRoyalty));
+    }
+
+    #[test]
+    fn validates_collection_metadata_fields() {
+        let env = Env::default();
+        let valid = CollectionMetadata::new(
+            String::from_str(&env, "Clips"),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Short-form video clips"),
+            String::from_str(&env, "ipfs://banner"),
+        );
+        assert_eq!(validate_collection_metadata(&env, &valid), Ok(()));
+
+        let invalid = CollectionMetadata::new(
+            String::from_str(&env, ""),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Short-form video clips"),
+            String::from_str(&env, ""),
+        );
+        assert_eq!(validate_collection_metadata(&env, &invalid), Err(Error::InvalidURI));
     }
 }

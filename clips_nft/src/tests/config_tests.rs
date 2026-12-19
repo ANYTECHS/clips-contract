@@ -4,7 +4,7 @@ use soroban_sdk::{testutils::Address as _, Address, Env};
 
 use crate::{
     storage::config::{get_config, set_config, validate_config},
-    types::Config,
+    types::{Config, Error},
     ClipCashNFT, ClipCashNFTClient,
 };
 
@@ -16,7 +16,7 @@ fn setup() -> (Env, Address, ClipCashNFTClient<'static>) {
     let contract_id = env.register_contract(None, ClipCashNFT);
     let client = ClipCashNFTClient::new(&env, &contract_id);
     let admin = Address::generate(&env);
-    client.init(&admin);
+    client.init(&admin).unwrap();
     (env, admin, client)
 }
 
@@ -82,10 +82,9 @@ fn init_sets_default_config() {
 }
 #[ignore]
 #[test]
-#[should_panic]
-fn init_panics_on_reinit() {
+fn init_returns_already_initialized_on_reinit() {
     let (_, admin, client) = setup();
-    client.init(&admin); // second call should panic
+    assert_eq!(client.init(&admin), Err(Error::AlreadyInitialized));
 }
 
 // ── set_config ────────────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-//! Contract Pause Configuration — resolves issue #475.
+//! Contract Pause Configuration — resolves issue #1511.
 //!
 //! Stores the contract pause flag inside the configuration module,
 //! providing a single, authoritative location for pause state management.

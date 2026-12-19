@@ -5,29 +5,16 @@
 
 use soroban_sdk::{Env, String};
 
-// =============================================================================
-// URI and URL Constants
-// =============================================================================
-
-/// Maximum length for a metadata URI in characters.
-pub const MAX_URI_LENGTH: u32 = 512;
-
-/// Maximum length for a metadata URI in bytes.
-pub const MAX_URI_BYTES: u32 = 512;
-
-// =============================================================================
-// Description Constants
-// =============================================================================
-
-/// Maximum length for a description field in characters.
-pub const MAX_DESCRIPTION_LENGTH: u32 = 1000;
+// Re-export centralized storage limits and defaults so existing metadata code
+// keeps working while the single source of truth lives in `storage_constants`.
+pub use crate::storage_constants::{
+    DEFAULT_MAX_METADATA_SIZE, MAX_ATTRIBUTES_COUNT, MAX_DESCRIPTION_LENGTH, MAX_URI_BYTES,
+    MAX_URI_LENGTH,
+};
 
 // =============================================================================
 // Attribute Constants
 // =============================================================================
-
-/// Maximum number of attributes per token.
-pub const MAX_ATTRIBUTES_COUNT: u32 = 50;
 
 /// Maximum length for an attribute trait_type in characters.
 pub const MAX_TRAIT_TYPE_LENGTH: u32 = 64;
@@ -59,6 +46,18 @@ pub const MAX_TITLE_LENGTH: u32 = 200;
 /// (e.g., `"image/png"`, `"image/jpeg"`, `"image/gif"`, `"image/webp"`).
 pub const MAX_MIME_TYPE_LENGTH: u32 = 64;
 
+/// Maximum collection display name length.
+pub const MAX_COLLECTION_NAME_LENGTH: u32 = 128;
+
+/// Maximum collection symbol length.
+pub const MAX_SYMBOL_LENGTH: u32 = 16;
+
+/// Maximum creator display name length.
+pub const MAX_DISPLAY_NAME_LENGTH: u32 = 64;
+
+/// Maximum supported animation duration (24 hours, in seconds).
+pub const MAX_ANIMATION_DURATION: u64 = 86_400;
+
 /// Default image URL used when no image is provided.
 pub const DEFAULT_IMAGE: &str = "https://ipfs.io/ipfs/QmDefaultImage";
 
@@ -80,13 +79,6 @@ pub const DEFAULT_METADATA_VERSION: u32 = 1;
 
 /// Current metadata schema version.
 pub const CURRENT_METADATA_VERSION: u32 = 1;
-
-// =============================================================================
-// Size Constants
-// =============================================================================
-
-/// Default maximum metadata size in bytes (100 KB).
-pub const DEFAULT_MAX_METADATA_SIZE: u32 = 102400;
 
 // =============================================================================
 // Supported Protocols
