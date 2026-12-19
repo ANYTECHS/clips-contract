@@ -748,6 +748,12 @@ pub mod nft_royalty_storage;
 pub use nft_royalty_storage::{
     get_nft_royalty_config, has_nft_royalty_config, set_nft_royalty_config,
 };
+/// Consolidated royalty storage — canonical save/update/retrieve API for
+/// per-NFT royalty records (issue #1540).
+pub mod royalty_storage;
+pub use royalty_storage::{
+    get_royalty, require_royalty, save_royalty, update_royalty, RoyaltyRecord,
+};
 pub mod royalty_percentage_validator;
 pub use royalty_percentage_validator::{validate_royalty_percentage, RoyaltyPercentageValidator};
 pub mod royalty_history;

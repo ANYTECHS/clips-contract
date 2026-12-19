@@ -12,6 +12,7 @@
 //! | [`owner`]         | #1154  | Contract owner address (save / read / update)     |
 //! | [`administrator`] | #1155  | Multi-admin set (add / remove / check)            |
 //! | [`errors`]        | #1560  | Storage-layer error definitions                   |
+//! | [`royalty`]       | #1540  | Royalty info per NFT (save / update / retrieve)   |
 //!
 //! # Re-exports
 //!
@@ -24,6 +25,7 @@ pub mod config;
 pub mod errors;
 pub mod keys;
 pub mod owner;
+pub mod royalty;
 
 // ── Convenience re-exports ────────────────────────────────────────────────────
 
@@ -40,6 +42,9 @@ pub use administrator::{add_admin, is_admin, remove_admin};
 pub use errors::{
     duplicate_record, invalid_storage_key, storage_conflict, storage_not_found, StorageError,
 };
+
+// Royalty helpers (issue #1540)
+pub use royalty::{get_royalty, save_royalty, update_royalty};
 
 // Storage key enum
 pub use keys::StorageKey;
