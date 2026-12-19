@@ -134,6 +134,26 @@ impl ConfigurationError {
         ConfigurationError::InvalidConfigurationValue
     }
 
+    /// Construct the standardized error for an invalid address.
+    pub const fn invalid_address() -> Self {
+        ConfigurationError::InvalidAddress
+    }
+
+    /// Construct the standardized error for an invalid URI.
+    pub const fn invalid_uri() -> Self {
+        ConfigurationError::InvalidURI
+    }
+
+    /// Construct the standardized error for an invalid limit.
+    pub const fn invalid_limit() -> Self {
+        ConfigurationError::InvalidLimit
+    }
+
+    /// Construct the standardized error for an unauthorized configuration update.
+    pub const fn unauthorized_configuration_update() -> Self {
+        ConfigurationError::UnauthorizedConfigurationUpdate
+    }
+
     /// Convert into the top-level contract [`crate::types::Error`].
     pub const fn to_error(self) -> crate::types::Error {
         match self {
@@ -252,6 +272,47 @@ mod tests {
             ConfigurationError::invalid_configuration_value(),
             ConfigurationError::InvalidConfigurationValue
         );
+        assert_eq!(
+            ConfigurationError::invalid_address(),
+            ConfigurationError::InvalidAddress
+        );
+        assert_eq!(
+            ConfigurationError::invalid_uri(),
+            ConfigurationError::InvalidURI
+        );
+        assert_eq!(
+            ConfigurationError::invalid_limit(),
+            ConfigurationError::InvalidLimit
+        );
+        assert_eq!(
+            ConfigurationError::unauthorized_configuration_update(),
+            ConfigurationError::UnauthorizedConfigurationUpdate
+        );
+    }
+
+    #[test]
+    fn required_issue_1522_variants_are_distinct() {
+        let required = [
+            ConfigurationError::InvalidFee,
+            ConfigurationError::InvalidAddress,
+            ConfigurationError::InvalidURI,
+            ConfigurationError::InvalidLimit,
+            ConfigurationError::UnauthorizedConfigurationUpdate,
+        ];
+
+        let mut codes: Vec<u32> = required.iter().map(|e| e.code()).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), required.len());
+
+        let mut names: Vec<&str> = required.iter().map(|e| e.name()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), required.len());
+
+        for error in required {
+            assert_eq!(ConfigurationError::from_code(error.code()), Some(error));
+        }
     }
 
     #[test]

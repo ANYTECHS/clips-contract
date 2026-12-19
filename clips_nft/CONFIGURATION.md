@@ -7,6 +7,53 @@ setting with a similar name.
 
 ## Overview
 
+Configuration in `clips_nft` is split across three layers:
+
+1. **The `Config` snapshot** (`DataKey::Config`) — a single `Config` struct
+   written atomically by `set_config`. It records owner, version, fees,
+   royalty, pause flag, and batch/collection limits.
+2. **Standalone operator settings** — individual instance-storage keys
+   (`DataKey::DefaultRoyaltyBps`, `DataKey::PlatformFee`,
+   `DataKey::MaximumRoyaltyBps`, `DataKey::MaxMetadataSize`,
+   `DataKey::Paused`, `DataKey::SupportedCurrencies`, `DataKey::Treasury`)
+   each with their own getter/setter entry points.
+3. **The `chain_config` module** — a dedicated global configuration record
+   (`ConfigKey::GlobalConfig` → `GlobalConfiguration`) plus the reusable
+   configuration service and error types used by the other layers.
+
+### Configuration service
+
+The configuration service follows a consistent four-step flow for every
+parameter:
+
+- **Read** — load the current value from its storage key. Getters return the
+  documented default when the key is absent, so callers never observe an
+  uninitialized value.
+- **Update** — authorize the caller (contract administrator or registered
+  administrator), validate the proposed value, then write it to storage.
+- **Validate** — range, format, and cross-field checks (for example, combined
+  platform fee and default royalty must not exceed 10,000 bps). Validation
+  failures return a typed `Error` and leave storage untouched.
+- **Emit** — when a value actually changes, emit a `cfg_updt` event carrying
+  the previous value, the new value, the updating administrator, and the
+  ledger timestamp. Pause/unpause use their lifecycle events instead.
+
+### Configuration error types
+
+Reusable error variants returned by configuration operations:
+
+| Error | Meaning |
+|---|---|
+| `Error::InvalidFee` | A fee value is outside its accepted range (for example, a platform or marketplace fee above 1,000 bps). |
+| `Error::InvalidAddress` | An address argument is invalid or unusable (for example, a zero/placeholder treasury or currency address). |
+| `Error::InvalidURI` | A URI or base-URI string is malformed or exceeds the accepted format/length. |
+| `Error::InvalidLimit` | A size or count limit is outside its accepted range (batch sizes, collection size, metadata size). |
+| `Error::UnauthorizedConfigurationUpdate` | The caller is neither the initialized administrator nor a registered administrator, or did not authorize the invocation. |
+
+Related variants used by the same paths include `Error::InvalidBasisPoints`,
+`Error::TotalDeductionsExceedSalePrice`, `Error::InvalidConfig`,
+`Error::NotInitialized`, `Error::ContractPaused`, and `Error::NotPaused`.
+
 ## Contract version
 
 The deployed release is stored during initialization:
@@ -92,6 +139,209 @@ configured batch mint and transfer limits are read by their respective
 request validators. Treat the other snapshot fields as recorded configuration
 data unless their runtime integration is added.
 
+## Configurable parameters
+
+Each parameter below lists its purpose, type, default, valid range/format,
+validation error, storage key, and the authority required to update it.
+
+### Platform fee
+
+- **Purpose:** Percentage of each sale routed to the platform treasury.
+- **Type:** `u32` (basis points, 10,000 = 100%).
+- **Default:** `0` bps.
+- **Valid range:** `0..=1_000` (0%–10%).
+- **Validation error:** `Error::InvalidBasisPoints` (or `Error::InvalidFee`
+  via the configuration service).
+- **Storage key:** `DataKey::PlatformFee` (instance); also recorded in
+  `Config.platform_fee_bps` and `GlobalConfiguration`.
+- **Authorized updater:** Contract administrator or registered administrator
+  via `set_platform_fee(admin, fee_bps)` or `set_config`.
+
+### Marketplace fee
+
+- **Purpose:** Fee applied to secondary-marketplace sales.
+- **Type:** `u32` (basis points).
+- **Default:** `0` bps.
+- **Valid range:** `0..=1_000`.
+- **Validation error:** `Error::InvalidFee` / `Error::InvalidBasisPoints`.
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator via the `chain_config`
+  global-configuration update path.
+
+### Minting fee
+
+- **Purpose:** Fee charged when minting a clip.
+- **Type:** `u32` (basis points or stroop amount, per the `chain_config`
+  definition).
+- **Default:** `0`.
+- **Valid range:** `0..=1_000` bps.
+- **Validation error:** `Error::InvalidFee`.
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator.
+
+### Burning fee
+
+- **Purpose:** Fee charged when burning a clip.
+- **Type:** `u32`.
+- **Default:** `0`.
+- **Valid range:** `0..=1_000` bps.
+- **Validation error:** `Error::InvalidFee`.
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator.
+
+### Metadata base URI
+
+- **Purpose:** Prefix prepended to token metadata paths when resolving
+  metadata.
+- **Type:** `String`.
+- **Default:** Empty string (no base URI configured).
+- **Valid range/format:** Non-empty, well-formed URI string within the
+  accepted length bound.
+- **Validation error:** `Error::InvalidURI`.
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator.
+
+### IPFS gateway
+
+- **Purpose:** Gateway URL used to resolve `ipfs://` metadata references.
+- **Type:** `String`.
+- **Default:** Empty string (gateway resolution disabled).
+- **Valid range/format:** Well-formed `https://` gateway URL.
+- **Validation error:** `Error::InvalidURI`.
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator.
+
+### Treasury wallet
+
+- **Purpose:** Recipient address for platform and marketplace fees.
+- **Type:** `Address`.
+- **Default:** Unset — no value is returned until written.
+- **Valid range/format:** Any valid Soroban `Address`.
+- **Validation error:** `Error::InvalidAddress`.
+- **Storage key:** `DataKey::Treasury` (instance).
+- **Authorized updater:** Contract administrator. The crate-level
+  `set_treasury_wallet` helper does not perform authorization itself and is
+  not a `ClipsNftContract` entry point.
+
+### Emergency admin
+
+- **Purpose:** Address permitted to perform emergency actions (for example,
+  pausing the contract) when the primary administrator is unavailable.
+- **Type:** `Address`.
+- **Default:** Unset.
+- **Valid range/format:** Any valid Soroban `Address`.
+- **Validation error:** `Error::InvalidAddress`.
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator.
+
+### Max batch mint size
+
+- **Purpose:** Upper bound on mints accepted in a single batch call.
+- **Type:** `u32`.
+- **Default:** `50` when no `Config` snapshot exists.
+- **Valid range:** `1..=100`.
+- **Validation error:** `Error::InvalidConfig` (or `Error::InvalidLimit`).
+- **Storage key:** `Config.max_batch_mint_size` (instance, `DataKey::Config`);
+  also `GlobalConfiguration.max_batch_mint_size`.
+- **Authorized updater:** Contract administrator via `set_config`.
+
+### Max collection size
+
+- **Purpose:** Upper bound on the number of tokens in a collection.
+- **Type:** `u32`.
+- **Default:** No snapshot default; `GlobalConfiguration` carries its own
+  recorded value.
+- **Valid range:** `1..=100_000`.
+- **Validation error:** `Error::InvalidConfig` (or `Error::InvalidLimit`).
+- **Storage key:** `Config.max_collection_size` (instance, `DataKey::Config`);
+  also `GlobalConfiguration.max_collection_size`.
+- **Authorized updater:** Contract administrator via `set_config`.
+
+### Max metadata size
+
+- **Purpose:** Maximum accepted metadata payload size in bytes.
+- **Type:** `u32`.
+- **Default:** `102_400` bytes (100 KiB).
+- **Valid range:** Positive value (`> 0`).
+- **Validation error:** `Error::InvalidLimit`.
+- **Storage key:** `DataKey::MaxMetadataSize` (instance).
+- **Authorized updater:** Contract administrator via
+  `set_max_metadata_size(admin, size)`.
+
+### Pause state
+
+- **Purpose:** When `true`, blocks state-changing operations across the
+  contract.
+- **Type:** `bool`.
+- **Default:** `false`.
+- **Valid range:** `true` or `false`; redundant transitions are rejected.
+- **Validation error:** `Error::ContractPaused` when pausing an already
+  paused contract; `Error::NotPaused` when unpausing an unpaused contract.
+- **Storage key:** `DataKey::Paused` (instance); also recorded in
+  `Config.paused` and `GlobalConfiguration`.
+- **Authorized updater:** Contract administrator or registered administrator
+  via `pause(admin, reason)` / `unpause(admin)`.
+
+### Supported assets
+
+- **Purpose:** Assets accepted for payments or settlement.
+- **Type:** `Vec<Address>`.
+- **Default:** Empty list.
+- **Valid range/format:** Valid Soroban asset addresses; duplicates and
+  removal of absent entries are rejected.
+- **Validation error:** `Error::InvalidAddress` (invalid or duplicate entry).
+- **Storage key:** `GlobalConfiguration` under `ConfigKey::GlobalConfig`
+  (persistent).
+- **Authorized updater:** Contract administrator.
+
+### Supported payment currencies
+
+- **Purpose:** Currencies accepted for clip purchases.
+- **Type:** `Vec<Address>`.
+- **Default:** Empty list.
+- **Valid range/format:** Valid Soroban `Address` values; duplicates and
+  removal of absent currencies are rejected.
+- **Validation error:** `Error::InvalidAddress`.
+- **Storage key:** `DataKey::SupportedCurrencies` (instance).
+- **Authorized updater:** Contract administrator via
+  `add_currency(admin, currency)` / `remove_currency(admin, currency)`.
+
+### Global configuration
+
+- **Purpose:** Single record aggregating contract-wide operator settings
+  (admin, platform fee, marketplace fee, maximum batch-mint size, maximum
+  collection size, pause state).
+- **Type:** `GlobalConfiguration`.
+- **Default:** Absent until written.
+- **Valid range/format:** Each field validated per its own rules above.
+- **Validation error:** The corresponding field error (`InvalidFee`,
+  `InvalidLimit`, `InvalidAddress`, `InvalidURI`).
+- **Storage key:** `ConfigKey::GlobalConfig` (persistent).
+- **Authorized updater:** Contract administrator via the `chain_config`
+  global-configuration update path.
+
+### Config snapshot fields
+
+The `Config` struct stored under `DataKey::Config` (instance) is written
+atomically by `set_config(updater, config)`. Fields:
+
+| Field | Type | Default | Valid range | Validation error | Authorized updater |
+|---|---|---|---|---|---|
+| `owner` | `Address` | None (snapshot absent) | Any `Address`; does not rotate `DataKey::Admin` | — | Administrator via `set_config` |
+| `version` | `u32` | None | Any `u32`; not enforced monotonic | — | Administrator via `set_config` |
+| `platform_fee_bps` | `u32` | None | `0..=1_000` | `Error::InvalidBasisPoints` | Administrator via `set_config` |
+| `default_royalty_bps` | `u32` | None | `0..=10_000`, and `+ platform_fee_bps <= 10_000` | `Error::InvalidBasisPoints`, `Error::TotalDeductionsExceedSalePrice` | Administrator via `set_config` |
+| `paused` | `bool` | None | `true`/`false`; does not change live pause state | — | Administrator via `set_config` |
+| `max_batch_mint_size` | `u32` | `50` (fallback when absent) | `1..=100` | `Error::InvalidConfig` | Administrator via `set_config` |
+| `max_batch_transfer_size` | `u32` | `50` (fallback when absent) | `1..=100` | `Error::InvalidConfig` | Administrator via `set_config` |
+| `max_collection_size` | `u32` | None | `1..=100_000` | `Error::InvalidConfig` | Administrator via `set_config` |
+
 ## Storage layout
 
 | Storage scope | Key | Value | Notes |
@@ -106,6 +356,7 @@ data unless their runtime integration is added.
 | Instance | `DataKey::Treasury` | `Address` | Separate treasury-wallet value; no value is returned until written. |
 | Instance | `DataKey::Paused` | `bool` | Separate live pause state; getter fallback is `false`. |
 | Instance | `DataKey::SupportedCurrencies` | `Vec<Address>` | Separate supported-currency list; getter fallback is empty. |
+| Instance | `DataKey::MaxMetadataSize` | `u32` | Separate metadata-size limit; getter fallback is 102,400 bytes. |
 
 Instance storage is appropriate for contract-wide values. Administrator
 membership is keyed per address in persistent storage.
@@ -146,6 +397,10 @@ Standalone operations do not use `set_config`.
 | `max_batch_transfer_size` is from 1 through 100 | `Error::InvalidConfig` |
 | `max_collection_size` is from 1 through 100,000 | `Error::InvalidConfig` |
 | Caller is initialized administrator or registered administrator | `Error::NotInitialized` or `Error::UnauthorizedConfigurationUpdate`; caller authorization is also required |
+| Metadata-size setter: `size > 0` | `Error::InvalidLimit` |
+| Treasury/currency/asset address is valid | `Error::InvalidAddress` |
+| Metadata base URI / IPFS gateway is well-formed | `Error::InvalidURI` |
+| Fee setters within their basis-point bounds | `Error::InvalidFee` |
 
 There is no additional validation in `set_config` for `owner`, `version`, or
 `paused`. The direct default-royalty setter independently accepts 0 through
