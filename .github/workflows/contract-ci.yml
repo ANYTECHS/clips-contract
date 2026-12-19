@@ -1,4 +1,4 @@
-name: Contract CI (validator checks 5)
+name: Contract CI (validator checks 6)
 
 on:
   pull_request:
