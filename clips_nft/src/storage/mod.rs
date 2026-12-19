@@ -12,6 +12,7 @@
 //! | [`owner`]         | #1154  | Contract owner address (save / read / update)     |
 //! | [`administrator`] | #1155  | Multi-admin set (add / remove / check)            |
 //! | [`errors`]        | #1560  | Storage-layer error definitions                   |
+//! | [`royalty_history`] | #1542 | Royalty payment history (store / retrieve)       |
 //!
 //! # Re-exports
 //!
@@ -24,6 +25,7 @@ pub mod config;
 pub mod errors;
 pub mod keys;
 pub mod owner;
+pub mod royalty_history;
 
 // ── Convenience re-exports ────────────────────────────────────────────────────
 
@@ -40,6 +42,9 @@ pub use administrator::{add_admin, is_admin, remove_admin};
 pub use errors::{
     duplicate_record, invalid_storage_key, storage_conflict, storage_not_found, StorageError,
 };
+
+// Royalty history helpers (issue #1542)
+pub use royalty_history::{get_payment_history, store_payment};
 
 // Storage key enum
 pub use keys::StorageKey;
