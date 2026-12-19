@@ -397,6 +397,25 @@ pub static ERROR_CODES: &'static [ErrorCode] = &[
         code: 293,
         description: "A token appears more than once in a batch transfer.",
     },
+    // ── reusable mint / royalty errors (310–312) ─────────────────────────────
+    ErrorCode {
+        module: "minting",
+        name: "ClipAlreadyMinted",
+        code: 310,
+        description: "The clip has already been minted and cannot be minted again.",
+    },
+    ErrorCode {
+        module: "royalty_validation",
+        name: "InvalidRoyalty",
+        code: 311,
+        description: "The royalty exceeds the configured maximum.",
+    },
+    ErrorCode {
+        module: "minting",
+        name: "UnauthorizedMint",
+        code: 312,
+        description: "The caller is not allowed to mint.",
+    },
 ];
 
 /// Modules that own a code block in the registry, in display order.
@@ -609,6 +628,8 @@ mod tests {
         let names: Vec<&str> = payment.iter().map(|e| e.name).collect();
         assert!(names.contains(&"InsufficientPayment"));
         assert!(names.contains(&"UnsupportedAsset"));
+    }
+
     // ── Configuration errors (issue #1378) ───────────────────────────────────
 
     #[test]

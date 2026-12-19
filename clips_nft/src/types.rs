@@ -463,6 +463,8 @@ pub struct BatchMintResponse {
 pub enum DataKey {
     Admin,
     PendingOwner,
+    /// Contract owner recorded during initialization (issue #1467).
+    ContractOwner,
     NextTokenId,
     /// Auto-increment counter for the next marketplace listing ID.
     NextListingId,
@@ -984,4 +986,7 @@ impl Error {
     pub const BatchTransferTooLarge: Self = Self::BatchTooLarge;
     pub const DuplicateTransferToken: Self = Self::DuplicateToken;
     pub const TransferFailed: Self = Self::BatchTransferFailed;
+    // Backwards-compatible aliases used by metadata and royalty validators.
+    pub const InvalidRoyalty: Self = Self::InvalidBasisPoints;
+    pub const InvalidDuration: Self = Self::InvalidLimit;
 }

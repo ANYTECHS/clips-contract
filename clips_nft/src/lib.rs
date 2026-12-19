@@ -60,8 +60,9 @@ pub struct ClipCashNFT;
 #[contractimpl]
 impl ClipCashNFT {
     pub fn init(env: Env, admin: Address) -> Result<(), Error> {
-        crate::init_guard::require_not_initialized(&env)?;
+        crate::        init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&crate::types::DataKey::Admin, &admin);
+        crate::contract_owner_storage::set_contract_owner(&env, &admin);
         crate::storage::config::set_config(
             &env,
             &crate::types::Config {
@@ -84,6 +85,7 @@ impl ClipCashNFT {
             &env,
             &String::from_str(&env, crate::collection_info::DEFAULT_SYMBOL),
         );
+        Ok(())
     }
 
     pub fn get_collection_symbol(env: Env) -> String {
@@ -97,7 +99,6 @@ impl ClipCashNFT {
     /// Return the semantic version of the deployed contract.
     pub fn get_contract_version(env: Env) -> String {
         crate::contract_version::get_contract_version(&env)
-        Ok(())
     }
 
     /// Return the original ClipCash clip ID mapped to `token_id`.
@@ -230,10 +231,15 @@ pub use error_infrastructure::InitializationError as InitError;
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
-pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
-pub use crate::metadata::{MetadataAttribute, MetadataAttributeDisplayType};
 pub use crate::metadata::{
-    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    AnimationMetadata,
+    Attribute,
+    ClipMetadata,
+    CollectionMetadata,
+    CreatorMetadata,
+    MetadataAttribute,
+    MetadataImage,
+    RoyaltyMetadata,
     TokenMetadata,
 };
 
@@ -364,6 +370,7 @@ pub use clip_id_storage::{
     clip_id_to_token, get_clip_id, is_clip_mapped, save_clip_id,
 };
 pub mod collection_supply;
+pub mod contract_owner_storage;
 pub mod creator_storage;
 pub mod event_counter_storage;
 pub mod media_uri_storage;
@@ -399,13 +406,13 @@ pub use storage_guard::{
 };
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
-pub mod metadata;
+
 pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
 
 // ─── Metadata types (issue #1568) ─────────────────────────────────────────────
 /// Base metadata module — manages all NFT metadata structures, helpers, and
 /// validation logic (issue #1568).
-pub mod metadata;
+
 pub use crate::metadata::{
     get_metadata, set_metadata, update_metadata, validate_metadata, Attribute, ClipMetadata,
     CreatorMetadata, MetadataImage, MetadataValidationError, TokenMetadata,
@@ -490,6 +497,18 @@ pub use reusable_errors::{
         ensure_recipient, ensure_valid_recipient, is_valid_recipient, InvalidRecipientError,
     },
     self_transfer::{ensure_no_self_transfer, is_self_transfer, SelfTransferNotAllowedError},
+};
+
+// ─── Reusable mint / royalty errors (issues #1464–#1466) ─────────────────────
+pub mod clip_already_minted_error;
+pub use clip_already_minted_error::{
+    ensure_clip_not_minted, require_clip_not_minted, ClipAlreadyMintedError,
+};
+pub mod invalid_royalty_error;
+pub use invalid_royalty_error::{ensure_valid_royalty, require_valid_royalty};
+pub mod unauthorized_mint_error;
+pub use unauthorized_mint_error::{
+    ensure_authorized_mint, require_authorized_mint, UnauthorizedMintError,
 };
 
 // ─── Royalty guards (issues #843, #847) ──────────────────────────────────────
@@ -763,6 +782,9 @@ pub use nft_royalty_storage::{
 };
 pub mod royalty_percentage_validator;
 pub use royalty_percentage_validator::{validate_royalty_percentage, RoyaltyPercentageValidator};
+/// Reusable royalty recipient + percentage struct (issue #1462).
+pub mod royalty_info_struct;
+pub use royalty_info_struct::{new_royalty_info, validate_royalty_info};
 pub mod royalty_history;
 pub mod royalty_recipient;
 pub mod royalty_recipient_index;
@@ -947,6 +969,7 @@ impl ClipsNftContract {
         initialization_validator::validate_initialization(&env, &params)?;
 
         env.storage().instance().set(&DataKey::Admin, &params.owner);
+        crate::contract_owner_storage::set_contract_owner(&env, &params.owner);
         env.storage().instance().set(&DataKey::NextTokenId, &0u32);
         env.storage().instance().set(
             &DataKey::NextBatchId,
