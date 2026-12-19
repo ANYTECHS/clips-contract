@@ -41,6 +41,8 @@ pub enum StorageKey {
     PlatformRevenue,
     /// Configurable maximum allowed size in bytes for a metadata URI.
     MaxMetadataSize,
+    /// Configurable maximum number of NFTs that can be minted in a single transaction.
+    MaxBatchMintSize,
     /// Global metadata schema version used for migrations.
     MetadataVersion,
     /// Total count of tokens minted across all time (independent counter).
