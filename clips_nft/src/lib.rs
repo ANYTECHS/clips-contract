@@ -60,8 +60,9 @@ pub struct ClipCashNFT;
 #[contractimpl]
 impl ClipCashNFT {
     pub fn init(env: Env, admin: Address) -> Result<(), Error> {
-        crate::init_guard::require_not_initialized(&env)?;
+        crate::        init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&crate::types::DataKey::Admin, &admin);
+        crate::contract_owner_storage::set_contract_owner(&env, &admin);
         crate::storage::config::set_config(
             &env,
             &crate::types::Config {
@@ -351,6 +352,7 @@ pub mod administrator_storage;
 pub mod blacklisted_clip_storage;
 pub mod clip_id_storage;
 pub mod collection_supply;
+pub mod contract_owner_storage;
 pub mod creator_storage;
 pub mod event_counter_storage;
 pub mod media_uri_storage;
@@ -477,6 +479,18 @@ pub use reusable_errors::{
         ensure_recipient, ensure_valid_recipient, is_valid_recipient, InvalidRecipientError,
     },
     self_transfer::{ensure_no_self_transfer, is_self_transfer, SelfTransferNotAllowedError},
+};
+
+// ─── Reusable mint / royalty errors (issues #1464–#1466) ─────────────────────
+pub mod clip_already_minted_error;
+pub use clip_already_minted_error::{
+    ensure_clip_not_minted, require_clip_not_minted, ClipAlreadyMintedError,
+};
+pub mod invalid_royalty_error;
+pub use invalid_royalty_error::{ensure_valid_royalty, require_valid_royalty};
+pub mod unauthorized_mint_error;
+pub use unauthorized_mint_error::{
+    ensure_authorized_mint, require_authorized_mint, UnauthorizedMintError,
 };
 
 // ─── Royalty guards (issues #843, #847) ──────────────────────────────────────
@@ -934,6 +948,7 @@ impl ClipsNftContract {
         initialization_validator::validate_initialization(&env, &params)?;
 
         env.storage().instance().set(&DataKey::Admin, &params.owner);
+        crate::contract_owner_storage::set_contract_owner(&env, &params.owner);
         env.storage().instance().set(&DataKey::NextTokenId, &0u32);
         env.storage().instance().set(
             &DataKey::NextBatchId,
