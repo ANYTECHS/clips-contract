@@ -736,6 +736,9 @@ pub mod payment_currency;
 pub mod platform_fee;
 pub mod platform_recipient;
 pub mod platform_revenue;
+pub use platform_revenue::{
+    get_platform_revenue, save_platform_revenue, update_platform_revenue,
+};
 pub mod royalty_config;
 pub use royalty_config::RoyaltyConfig;
 /// Standardized invalid-royalty errors (issue #1401).
