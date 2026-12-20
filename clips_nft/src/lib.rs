@@ -40,6 +40,7 @@ pub use config_validator::{
 pub use payment_currency::{add_currency, get_currencies, is_supported, remove_currency};
 pub use treasury_wallet::{get_treasury_wallet, set_treasury_wallet};
 pub use token_counter::{get_token_counter, increment_token_counter, reset_token_counter};
+pub use token_counter_storage::{increment_token_count, read_token_count, reset_token_count};
 pub use token_owner::{get_token_owner, set_token_owner};
 pub use types::{DataKey, Error, MintEvent, Royalty, RoyaltyInfo, TokenData, TokenId};
 
