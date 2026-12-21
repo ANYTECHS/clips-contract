@@ -24,11 +24,19 @@ pub use blacklist::{add_wallet, is_blacklisted, remove_wallet};
 pub use collection::{get_collection_info, set_collection_info, CollectionInfo};
 pub use config::{get_config, set_config, Config, CONTRACT_VERSION};
 pub use default_royalty::{
-    get_default_royalty_bps, set_default_royalty_bps, DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS,
+    get_default_royalty_bps, has_default_royalty_bps, set_default_royalty_bps,
+    validate_default_royalty_bps, DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS,
+};
+pub use marketplace_fee::{
+    get_marketplace_fee, has_marketplace_fee, set_marketplace_fee, validate_marketplace_fee,
+    DEFAULT_MARKETPLACE_FEE_BPS, MAX_MARKETPLACE_FEE_BPS,
 };
 pub use operator_approval::{is_operator, remove_operator, save_operator};
 pub use pause_state::{get_pause_state, save_pause_state};
-pub use platform_fee::{get_platform_fee, set_platform_fee, MAX_PLATFORM_FEE_BPS};
+pub use platform_fee::{
+    get_platform_fee, has_platform_fee, set_platform_fee, validate_platform_fee,
+    DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS,
+};
 pub use config_guard::{
     guard_config_update, is_config_authorized, require_config_admin, require_config_owner,
 };
@@ -732,6 +740,7 @@ pub mod migration;
 pub use migration::{is_fully_migrated, migrate_to_current, run_migrations};
 pub mod net_seller_amount;
 pub use net_seller_amount::{calculate_net_seller_amount, NetSellerAmount};
+pub mod marketplace_fee;
 pub mod payment_currency;
 pub mod platform_fee;
 pub mod platform_recipient;
@@ -756,7 +765,7 @@ pub use royalty_recipient_validation::{
 pub mod maximum_royalty;
 pub use maximum_royalty::{
     allowed_royalty_bps, get_max_royalty_bps, has_max_royalty_bps, set_max_royalty_bps,
-    validate_royalty_within_max,
+    validate_max_royalty_bps, validate_royalty_within_max,
 };
 pub mod nft_royalty_storage;
 pub use nft_royalty_storage::{
@@ -1048,7 +1057,14 @@ impl ClipsNftContract {
         default_royalty::get_default_royalty_bps(&env)
     }
 
-    /// Set the platform fee in basis points.
+    /// Set the platform fee in basis points collected during marketplace transactions.
+    ///
+    /// # Authorization
+    /// Caller must be the contract admin.
+    ///
+    /// # Validation
+    /// `fee_bps` must be in `0..=1_000` (0 %–10 %). Returns
+    /// [`Error::InvalidBasisPoints`] when the maximum platform fee is exceeded.
     ///
     /// Emits a `"cfg_updt"` event with the previous and new values when the
     /// configured fee changes.
@@ -1067,23 +1083,43 @@ impl ClipsNftContract {
         Ok(())
     }
 
-    /// Set the maximum royalty allowed for any token.
+    /// Return the current platform fee in basis points (defaults to `0`).
+    pub fn get_platform_fee(env: Env) -> u32 {
+        platform_fee::get_platform_fee(&env)
+    }
+
+    // ── Marketplace transaction fee configuration ────────────────────────────
+
+    /// Set the marketplace transaction fee in basis points, stored separately
+    /// from creator royalty fees and platform fees.
+    ///
+    /// # Authorization
+    /// Caller must be the contract admin.
+    ///
+    /// # Validation
+    /// `fee_bps` must be in `0..=1_000` (0 %–10 %). Returns
+    /// [`Error::InvalidBasisPoints`] when the maximum marketplace fee is exceeded.
     ///
     /// Emits a `"cfg_updt"` event with the previous and new values when the
-    /// configured maximum changes.
-    pub fn set_max_royalty_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
+    /// configured fee changes.
+    pub fn set_marketplace_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
         config_guard::require_config_admin(&env, &admin)?;
-        let previous = maximum_royalty::get_max_royalty_bps(&env);
-        maximum_royalty::set_max_royalty_bps(&env, bps)?;
+        let previous = marketplace_fee::get_marketplace_fee(&env);
+        marketplace_fee::set_marketplace_fee(&env, fee_bps)?;
         config_updated_event::emit_numeric_change(
             &env,
-            types::ConfigField::MaxRoyalty,
+            types::ConfigField::MarketplaceFee,
             previous as u64,
-            bps as u64,
+            fee_bps as u64,
             &admin,
             env.ledger().timestamp(),
         );
         Ok(())
+    }
+
+    /// Return the current marketplace transaction fee in basis points (defaults to `0`).
+    pub fn get_marketplace_fee(env: Env) -> u32 {
+        marketplace_fee::get_marketplace_fee(&env)
     }
 
     /// Set the maximum metadata size in bytes.
@@ -1123,9 +1159,22 @@ impl ClipsNftContract {
     ///
     /// # Storage
     /// Written to `DataKey::MaximumRoyaltyBps` in instance storage.
+    ///
+    /// Emits a `"cfg_updt"` event with the previous and new values when the
+    /// configured maximum changes.
     pub fn set_max_royalty_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
         config_guard::require_config_admin(&env, &admin)?;
-        maximum_royalty::set_max_royalty_bps(&env, bps)
+        let previous = maximum_royalty::get_max_royalty_bps(&env);
+        maximum_royalty::set_max_royalty_bps(&env, bps)?;
+        config_updated_event::emit_numeric_change(
+            &env,
+            types::ConfigField::MaxRoyalty,
+            previous as u64,
+            bps as u64,
+            &admin,
+            env.ledger().timestamp(),
+        );
+        Ok(())
     }
 
     /// Return the current contract-wide maximum royalty ceiling in basis points.
@@ -1451,6 +1500,11 @@ impl ClipsNftContract {
         // Royalty state guard: permanently frozen royalty configs are immutable.
         royalty_freeze::require_not_frozen(&env, token_id)?;
         royalty_validator::validate_royalty(&royalty)?;
+        let total_bps = royalty
+            .recipients
+            .iter()
+            .fold(0u32, |acc, r| acc.saturating_add(r.basis_points));
+        maximum_royalty::validate_royalty_within_max(&env, total_bps)?;
         crate::royalty_recipient_validator::validate_royalty_recipients(&env, &royalty)?;
         token_storage::require_token_exists(&env, token_id)?;
         token_storage::set_royalty(&env, token_id, &royalty);
