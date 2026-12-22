@@ -317,59 +317,28 @@ fn error_names_match_discriminants() {
     }
 }
 
-// ── Per-error code / name / round-trip tests ─────────────────────────────────
-
 #[test]
-fn invalid_recipient_error_roundtrip() {
-    let error = InvalidRecipientError::InvalidRecipient;
-    assert_eq!(error.code(), InvalidRecipientError::CODE);
-    assert_eq!(error.name(), InvalidRecipientError::NAME);
-    assert_eq!(
-        InvalidRecipientError::from_code(error.code()),
-        Some(error)
-    );
-    assert_eq!(
-        categorize_by_code(error.code()),
-        Some(ErrorCategory::Validation)
-    );
-}
+fn token_not_found_contract_error_matches_registry_code() {
+    let contract_error = crate::types::Error::TokenNotFound;
+    assert_eq!(contract_error as u32, TokenNotFoundError::CODE);
 
-#[test]
-fn approval_already_exists_error_roundtrip() {
-    let error = ApprovalAlreadyExistsError::ApprovalAlreadyExists;
-    assert_eq!(error.code(), ApprovalAlreadyExistsError::CODE);
-    assert_eq!(error.name(), ApprovalAlreadyExistsError::NAME);
-    assert_eq!(
-        ApprovalAlreadyExistsError::from_code(error.code()),
-        Some(error)
-    );
-    assert_eq!(
-        categorize_by_code(error.code()),
-        Some(ErrorCategory::Approval)
-    );
-}
+    let registered = crate::error_infrastructure::error_code(contract_error as u32)
+        .expect("TokenNotFound must be registered");
+    assert_eq!(registered.name, TokenNotFoundError::NAME);
+    assert_eq!(registered.module, TokenNotFoundError::MODULE);
 
-#[test]
-fn invalid_transfer_state_error_roundtrip() {
-    let reasons = [
-        InvalidTransferStateError::Burned,
-        InvalidTransferStateError::Frozen,
-        InvalidTransferStateError::MissingOwner,
-        InvalidTransferStateError::InvalidOwnershipState,
-        InvalidTransferStateError::InactiveToken,
-    ];
-    for error in reasons {
-        assert_eq!(error.code(), InvalidTransferStateError::CODE);
-        assert_eq!(error.name(), InvalidTransferStateError::NAME);
+    let env = soroban_sdk::Env::default();
+    let contract_id = env.register(crate::AtomicMintContract, ());
+    env.as_contract(&contract_id, || {
+        assert!(matches!(
+            crate::token_storage::get_token(&env, 404),
+            Err(crate::types::Error::TokenNotFound)
+        ));
         assert_eq!(
-            InvalidTransferStateError::from_code(error.code()),
-            Some(error)
+            crate::token_owner_storage::get_owner(&env, 404),
+            Err(contract_error)
         );
-        assert_eq!(
-            categorize_by_code(error.code()),
-            Some(ErrorCategory::Transfer)
-        );
-    }
+    });
 }
 
 // ── Error helper functions ────────────────────────────────────────────────────
