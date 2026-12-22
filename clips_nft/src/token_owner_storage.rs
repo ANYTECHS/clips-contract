@@ -2,14 +2,13 @@
 //!
 //! Stores a single `Address` per token under its own storage key, keeping
 //! ownership reads and writes independent of the full `TokenData` record.
-//! This satisfies issue #505: save owner, retrieve owner, update owner.
+//! This satisfies issue #1534: save owner, retrieve owner, update owner.
 //!
 //! # Storage
 //! Key: `DataKey::TokenOwner(token_id)` → `Address` (persistent)
 
 use soroban_sdk::{Address, Env};
 
-use crate::errors::TokenNotFoundError;
 use crate::types::{DataKey, Error, TokenData, TokenId};
 
 // ── Write ─────────────────────────────────────────────────────────────────────
@@ -29,7 +28,7 @@ pub fn save_owner(env: &Env, token_id: TokenId, owner: &Address) {
 /// Return the owner of `token_id`.
 ///
 /// # Errors
-/// Returns [`TokenNotFoundError`] (code 230) when no ownership record exists
+/// Returns [`Error::TokenNotFound`] when no ownership record exists
 /// for `token_id`.
 pub fn get_owner(env: &Env, token_id: TokenId) -> Result<Address, Error> {
     env.storage()
@@ -43,11 +42,11 @@ pub fn get_owner(env: &Env, token_id: TokenId) -> Result<Address, Error> {
 /// Transfer ownership of `token_id` to `new_owner`.
 ///
 /// Verifies the record exists before writing so callers get a clear
-/// [`TokenNotFoundError`] (code 230) on attempts to update a non-existent
+/// [`Error::TokenNotFound`] on attempts to update a non-existent
 /// token rather than silently creating a stale entry.
 ///
 /// # Errors
-/// Returns [`TokenNotFoundError`] if `token_id` has no ownership record.
+/// Returns [`Error::TokenNotFound`] if `token_id` has no ownership record.
 pub fn update_owner(env: &Env, token_id: TokenId, new_owner: &Address) -> Result<(), Error> {
     // Confirm the token exists before overwriting.
     if !env
@@ -119,7 +118,7 @@ pub fn assign_owner(
     clip_id: u32,
 ) -> Result<(), Error> {
     validate_owner(env, owner)?;
-    // Write the dedicated ownership key (issue #505).
+    // Write the dedicated ownership key (issue #1534).
     save_owner(env, token_id, owner);
     // Also write the legacy TokenData entry so token_exists() / token_storage
     // callers that inspect DataKey::Token remain consistent.
@@ -149,7 +148,6 @@ mod tests {
     }
 
     // ── save_owner ────────────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn save_owner_persists_address() {
         with_contract(|env| {
@@ -158,7 +156,6 @@ mod tests {
             assert_eq!(get_owner(env, 1).unwrap(), owner);
         });
     }
-    #[ignore]
     #[test]
     fn save_owner_overwrites_existing_record() {
         with_contract(|env| {
@@ -169,7 +166,6 @@ mod tests {
             assert_eq!(get_owner(env, 1).unwrap(), second);
         });
     }
-    #[ignore]
     #[test]
     fn save_owner_different_tokens_are_independent() {
         with_contract(|env| {
@@ -183,15 +179,12 @@ mod tests {
     }
 
     // ── get_owner ─────────────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn get_owner_returns_token_not_found_when_absent() {
         with_contract(|env| {
             assert_eq!(get_owner(env, 999), Err(Error::TokenNotFound));
-            assert_eq!(TokenNotFoundError::CODE, 230);
         });
     }
-    #[ignore]
     #[test]
     fn get_owner_returns_correct_address_after_save() {
         with_contract(|env| {
@@ -202,7 +195,6 @@ mod tests {
     }
 
     // ── update_owner ──────────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn update_owner_replaces_existing_record() {
         with_contract(|env| {
@@ -213,16 +205,14 @@ mod tests {
             assert_eq!(get_owner(env, 3).unwrap(), updated);
         });
     }
-    #[ignore]
     #[test]
     fn update_owner_fails_when_token_not_found() {
         with_contract(|env| {
             let new_owner = Address::generate(env);
             assert_eq!(update_owner(env, 42, &new_owner), Err(Error::TokenNotFound));
-            assert_eq!(TokenNotFoundError::CODE, 230);
+            assert!(!has_owner(env, 42));
         });
     }
-    #[ignore]
     #[test]
     fn update_owner_does_not_affect_other_tokens() {
         with_contract(|env| {
@@ -236,7 +226,6 @@ mod tests {
             assert_eq!(get_owner(env, 2).unwrap(), owner_b); // untouched
         });
     }
-    #[ignore]
     #[test]
     fn update_owner_after_validation_replaces_existing_record() {
         with_contract(|env| {
@@ -249,14 +238,12 @@ mod tests {
     }
 
     // ── has_owner / remove_owner ───────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn has_owner_returns_false_when_absent() {
         with_contract(|env| {
             assert!(!has_owner(env, 10));
         });
     }
-    #[ignore]
     #[test]
     fn has_owner_returns_true_after_save() {
         with_contract(|env| {
@@ -265,7 +252,6 @@ mod tests {
             assert!(has_owner(env, 10));
         });
     }
-    #[ignore]
     #[test]
     fn remove_owner_clears_record() {
         with_contract(|env| {
@@ -274,7 +260,6 @@ mod tests {
             remove_owner(env, 7);
             assert!(!has_owner(env, 7));
             assert_eq!(get_owner(env, 7), Err(Error::TokenNotFound));
-            assert_eq!(TokenNotFoundError::CODE, 230);
         });
     }
 }
