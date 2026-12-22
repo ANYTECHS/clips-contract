@@ -35,6 +35,20 @@ pub fn save_metadata(env: &Env, token_id: TokenId, uri: &String) {
         .set(&DataKey::MetadataIndex(uri.clone()), &token_id);
 }
 
+/// Validate a complete token metadata object before persisting its URI.
+///
+/// Unlike the legacy URI-only helper, this entry point checks every optional
+/// field and attribute before writing anything to storage.
+pub fn save_validated_metadata(
+    env: &Env,
+    token_id: TokenId,
+    metadata: &crate::metadata::types::TokenMetadata,
+) -> Result<(), Error> {
+    crate::metadata::validation::validate_metadata(env, metadata)?;
+    save_metadata(env, token_id, &metadata.metadata_uri);
+    Ok(())
+}
+
 /// Load the metadata URI for a token.
 ///
 /// # Arguments
@@ -769,5 +783,37 @@ mod tests {
         remove_collection_metadata(&env);
 
         assert_eq!(get_collection_metadata(&env), Err(Error::TokenNotFound));
+    }
+}
+
+#[cfg(test)]
+mod issue_1474_storage_tests {
+    use super::*;
+    use crate::AtomicMintContract;
+    use crate::metadata::types::TokenMetadata;
+    use soroban_sdk::{Env, String};
+
+    fn with_contract<F: FnOnce(&Env)>(f: F) {
+        let env = Env::default();
+        let contract_id = env.register(AtomicMintContract, ());
+        env.as_contract(&contract_id, || f(&env));
+    }
+
+    #[test]
+    fn persists_metadata_only_after_validation() {
+        with_contract(|env| {
+            let metadata = TokenMetadata::new(env, String::from_str(env, "ipfs://valid-metadata"));
+            assert_eq!(save_validated_metadata(env, 1, &metadata), Ok(()));
+            assert_eq!(get_metadata(env, 1), Ok(String::from_str(env, "ipfs://valid-metadata")));
+        });
+    }
+
+    #[test]
+    fn invalid_metadata_is_not_written() {
+        with_contract(|env| {
+            let metadata = TokenMetadata::new(env, String::from_str(env, "ftp://unsupported"));
+            assert_eq!(save_validated_metadata(env, 2, &metadata), Err(Error::InvalidURI));
+            assert!(!metadata_exists(env, 2));
+        });
     }
 }

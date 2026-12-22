@@ -158,6 +158,81 @@ impl From<ConfigurationError> for crate::types::Error {
     }
 }
 
+// ── Reusable validation helpers for configuration errors ──────────────────────
+
+/// Validate that a fee is acceptable (e.g. within bounds and not excessive).
+///
+/// Returns `Ok(())` when `valid` is `true`, otherwise the standardized
+/// [`ConfigurationError::InvalidFee`] error.
+pub fn ensure_valid_fee(valid: bool) -> Result<(), ConfigurationError> {
+    if valid {
+        Ok(())
+    } else {
+        Err(ConfigurationError::invalid_fee())
+    }
+}
+
+/// Validate that a royalty limit is acceptable (e.g. within bounds and not
+/// exceeded by configured royalty percentages).
+///
+/// Returns `Ok(())` when `valid` is `true`, otherwise the standardized
+/// [`ConfigurationError::InvalidRoyaltyLimit`] error.
+pub fn ensure_valid_royalty_limit(valid: bool) -> Result<(), ConfigurationError> {
+    if valid {
+        Ok(())
+    } else {
+        Err(ConfigurationError::invalid_royalty_limit())
+    }
+}
+
+/// Validate that a batch size is acceptable (e.g. does not exceed the maximum
+/// allowed batch transfer size).
+///
+/// Returns `Ok(())` when `valid` is `true`, otherwise the standardized
+/// [`ConfigurationError::InvalidBatchSize`] error.
+pub fn ensure_valid_batch_size(valid: bool) -> Result<(), ConfigurationError> {
+    if valid {
+        Ok(())
+    } else {
+        Err(ConfigurationError::invalid_batch_size())
+    }
+}
+
+/// Validate that a payment asset is supported by the contract for marketplace
+/// and royalty operations.
+///
+/// The `asset` address is accepted for call-site clarity and diagnostics; the
+/// standardized error itself carries no payload.
+///
+/// Returns `Ok(())` when `is_supported` is `true`, otherwise the standardized
+/// [`ConfigurationError::UnsupportedAsset`] error.
+pub fn ensure_supported_asset(
+    is_supported: bool,
+    _asset: &soroban_sdk::Address,
+) -> Result<(), ConfigurationError> {
+    if is_supported {
+        Ok(())
+    } else {
+        Err(ConfigurationError::unsupported_asset())
+    }
+}
+
+/// Validate that a configuration value is structurally valid and within range.
+///
+/// This is a catch-all validation function for any configuration parameter
+/// that does not fit into the more specific validation categories
+/// (fee, royalty limit, batch size, asset).
+///
+/// Returns `Ok(())` when `valid` is `true`, otherwise the standardized
+/// [`ConfigurationError::InvalidConfigurationValue`] error.
+pub fn ensure_valid_configuration_value(valid: bool) -> Result<(), ConfigurationError> {
+    if valid {
+        Ok(())
+    } else {
+        Err(ConfigurationError::invalid_configuration_value())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,4 +352,91 @@ mod tests {
             crate::types::Error::UnauthorizedConfigurationUpdate
         );
     }
-}
+
+    // ── Validation helpers (acceptance: "reusable validation helpers") ──────
+
+    #[test]
+    fn ensure_valid_fee_passes_for_valid_fee() {
+        assert!(ensure_valid_fee(true).is_ok());
+    }
+
+    #[test]
+    fn ensure_valid_fee_returns_standardized_error() {
+        assert_eq!(
+            ensure_valid_fee(false),
+            Err(ConfigurationError::InvalidFee)
+        );
+    }
+
+    #[test]
+    fn ensure_valid_royalty_limit_passes_for_valid_limit() {
+        assert!(ensure_valid_royalty_limit(true).is_ok());
+    }
+
+    #[test]
+    fn ensure_valid_royalty_limit_returns_standardized_error() {
+        assert_eq!(
+            ensure_valid_royalty_limit(false),
+            Err(ConfigurationError::InvalidRoyaltyLimit)
+        );
+    }
+
+    #[test]
+    fn ensure_valid_batch_size_passes_for_valid_size() {
+        assert!(ensure_valid_batch_size(true).is_ok());
+    }
+
+    #[test]
+    fn ensure_valid_batch_size_returns_standardized_error() {
+        assert_eq!(
+            ensure_valid_batch_size(false),
+            Err(ConfigurationError::InvalidBatchSize)
+        );
+    }
+
+    #[test]
+    fn ensure_supported_asset_passes_for_supported_asset() {
+        use soroban_sdk::{Address, Env};
+        let asset = Address::generate(&Env::default());
+        assert!(ensure_supported_asset(true, &asset).is_ok());
+    }
+
+    #[test]
+    fn ensure_supported_asset_returns_standardized_error() {
+        use soroban_sdk::{Address, Env};
+        let asset = Address::generate(&Env::default());
+        assert_eq!(
+            ensure_supported_asset(false, &asset),
+            Err(ConfigurationError::UnsupportedAsset)
+        );
+    }
+
+    #[test]
+    fn ensure_valid_configuration_value_passes_for_valid_value() {
+        assert!(ensure_valid_configuration_value(true).is_ok());
+    }
+
+    #[test]
+    fn ensure_valid_configuration_value_returns_standardized_error() {
+        assert_eq!(
+            ensure_valid_configuration_value(false),
+            Err(ConfigurationError::InvalidConfigurationValue)
+        );
+    }
+
+    #[test]
+    fn all_validation_helpers_match_error_constructors() {
+        assert_eq!(ensure_valid_fee(false), Err(ConfigurationError::invalid_fee()));
+        assert_eq!(
+            ensure_valid_royalty_limit(false),
+            Err(ConfigurationError::invalid_royalty_limit())
+        );
+        assert_eq!(
+            ensure_valid_batch_size(false),
+            Err(ConfigurationError::invalid_batch_size())
+        );
+        assert_eq!(
+            ensure_valid_configuration_value(false),
+            Err(ConfigurationError::invalid_configuration_value())
+        );
+    }

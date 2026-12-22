@@ -463,6 +463,8 @@ pub struct BatchMintResponse {
 pub enum DataKey {
     Admin,
     PendingOwner,
+    /// Contract owner recorded during initialization (issue #1467).
+    ContractOwner,
     NextTokenId,
     /// Auto-increment counter for the next marketplace listing ID.
     NextListingId,
@@ -478,6 +480,8 @@ pub enum DataKey {
     /// Maps clip_id → token_id; also used as existence marker for a minted clip.
     ClipIdMinted(u32),
     PlatformFee,
+    /// Marketplace transaction fee in basis points, stored separately from royalty fees.
+    MarketplaceFee,
     /// Treasury wallet that receives platform fees.
     PlatformRecipient,
     DefaultRoyaltyBps,
@@ -499,8 +503,6 @@ pub enum DataKey {
     TokenClipId(TokenId),
     /// Existence marker for the minted-clip index (bool).
     ClipMinted(u32),
-    /// Marks a clip ID as blocked.
-    BlacklistedClip(u32),
     /// AI-generated virality score for a token (issue #552).
     ViralityScore(u32),
     /// Originating social platform for a token (issue #553).
@@ -682,6 +684,8 @@ pub struct ContractUnpausedEvent {
 pub enum ConfigField {
     /// Marketplace platform fee, in basis points.
     PlatformFee,
+    /// Marketplace transaction fee, in basis points (separate from royalty fees).
+    MarketplaceFee,
     /// Contract-wide maximum royalty, in basis points.
     MaxRoyalty,
     /// Legacy generic batch-size field.
@@ -710,8 +714,6 @@ pub enum ConfigField {
     MaxMetadataSize,
     /// Base URI used to construct token metadata URLs.
     MetadataBaseUri,
-    /// Contract pause state flag.
-    Paused,
     /// Maximum number of tokens accepted by a single batch transfer.
     MaxBatchTransferSize,
     /// Contract configuration schema version.
@@ -807,7 +809,7 @@ pub enum Error {
     Unauthorized = 3,
     ContractPaused = 4,
     NotPaused = 5,
-    TokenNotFound = 6,
+    TokenNotFound = 230,
     ClipAlreadyMinted = 7,
     SignerNotSet = 8,
     InvalidSignature = 9,
@@ -984,4 +986,7 @@ impl Error {
     pub const BatchTransferTooLarge: Self = Self::BatchTooLarge;
     pub const DuplicateTransferToken: Self = Self::DuplicateToken;
     pub const TransferFailed: Self = Self::BatchTransferFailed;
+    // Backwards-compatible aliases used by metadata and royalty validators.
+    pub const InvalidRoyalty: Self = Self::InvalidBasisPoints;
+    pub const InvalidDuration: Self = Self::InvalidLimit;
 }
