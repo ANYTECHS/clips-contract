@@ -54,8 +54,14 @@ pub mod validation;
 
 // Re-export public types
 pub use types::{
-    Attribute, ClipMetadata, CreatorMetadata, MetadataAttribute, MetadataImage, TokenMetadata,
-    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    AnimationMetadata,
+    Attribute,
+    ClipMetadata,
+    CollectionMetadata,
+    CreatorMetadata,
+    MetadataAttribute,
+    MetadataImage,
+    RoyaltyMetadata,
     TokenMetadata,
 };
 
@@ -67,13 +73,19 @@ pub use constants::*;
 
 // Re-export validation functions
 pub use validation::{
-    validate_animation_url, validate_attributes, validate_description, validate_external_url,
-    validate_image_url, validate_metadata_image, validate_metadata_uri, validate_url,
+    validate_animation_metadata, validate_animation_url, validate_attributes,
+    validate_clip_metadata, validate_collection_metadata, validate_creator_metadata,
+    validate_description, validate_external_url, validate_image_url,
+    validate_metadata, validate_metadata_image, validate_metadata_uri,
+    validate_royalty_metadata, validate_token_metadata, validate_url,
     SUPPORTED_PROTOCOLS,
 };
 
 // Re-export storage functions
-pub use storage::{get_metadata, metadata_exists, remove_metadata, save_metadata, update_metadata};
+pub use storage::{
+    get_metadata, metadata_exists, remove_metadata, save_metadata, save_validated_metadata,
+    update_metadata,
+};
 
 // Re-export helper functions
 pub use helpers::{

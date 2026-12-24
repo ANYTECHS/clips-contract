@@ -87,12 +87,12 @@ pub fn is_config_authorized(env: &Env, caller: &Address) -> bool {
 /// - [`Error::NotInitialized`] if the contract has not been initialized.
 /// - [`Error::UnauthorizedConfigurationUpdate`] if the caller is not authorized.
 pub fn require_config_admin(env: &Env, caller: &Address) -> Result<(), Error> {
-    let admin: Address = env
+    let owner: Address = env
         .storage()
         .instance()
         .get(&DataKey::Admin)
         .ok_or(Error::NotInitialized)?;
-    if *caller != admin && !crate::administrator_storage::is_admin(env, caller) {
+    if *caller != owner && !crate::administrator_storage::is_admin(env, caller) {
         return Err(Error::UnauthorizedConfigurationUpdate);
     }
     caller.require_auth();

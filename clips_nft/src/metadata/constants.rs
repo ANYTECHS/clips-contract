@@ -46,6 +46,18 @@ pub const MAX_TITLE_LENGTH: u32 = 200;
 /// (e.g., `"image/png"`, `"image/jpeg"`, `"image/gif"`, `"image/webp"`).
 pub const MAX_MIME_TYPE_LENGTH: u32 = 64;
 
+/// Maximum collection display name length.
+pub const MAX_COLLECTION_NAME_LENGTH: u32 = 128;
+
+/// Maximum collection symbol length.
+pub const MAX_SYMBOL_LENGTH: u32 = 16;
+
+/// Maximum creator display name length.
+pub const MAX_DISPLAY_NAME_LENGTH: u32 = 64;
+
+/// Maximum supported animation duration (24 hours, in seconds).
+pub const MAX_ANIMATION_DURATION: u64 = 86_400;
+
 /// Default image URL used when no image is provided.
 pub const DEFAULT_IMAGE: &str = "https://ipfs.io/ipfs/QmDefaultImage";
 

@@ -7,10 +7,11 @@ use soroban_sdk::{Env, String};
 
 use crate::types::{DataKey, Error, TokenId};
 
-/// Validate a metadata URI — rejects empty strings and invalid formats.
+/// Validate a metadata URI — rejects empty strings, whitespace, over-length
+/// URIs, and unsupported schemes.
 /// Supported schemes: `ipfs://`, `https://`, `ar://`
 pub fn validate_uri(uri: &String) -> Result<(), Error> {
-    crate::metadata_uri_builder::validate_uri(uri)
+    crate::metadata_uri_validator::validate_metadata_uri(uri)
 }
 
 /// Save a metadata URI for a token.
@@ -87,5 +88,33 @@ mod tests {
         assert!(validate_uri(&String::from_str(&env, "ipfs://cid")).is_ok());
         assert!(validate_uri(&String::from_str(&env, "https://x/y")).is_ok());
         assert!(validate_uri(&String::from_str(&env, "ar://id")).is_ok());
+    }
+
+    #[test]
+    fn validate_uri_rejects_whitespace() {
+        let env = Env::default();
+        assert_eq!(
+            validate_uri(&String::from_str(&env, "ipfs://cid with space")),
+            Err(Error::InvalidURI)
+        );
+    }
+
+    #[test]
+    fn validate_uri_rejects_over_length_uri() {
+        let env = Env::default();
+        let long = "a".repeat(2048);
+        let uri = String::from_str(&env, &format!("ipfs://{}", long));
+        assert_eq!(validate_uri(&uri), Err(Error::InvalidURI));
+    }
+
+    #[test]
+    fn set_token_uri_overwrites_existing_uri() {
+        with_contract(|env| {
+            let first = String::from_str(env, "ipfs://clip/1");
+            let second = String::from_str(env, "ipfs://clip/2");
+            set_token_uri(env, 1, &first).unwrap();
+            set_token_uri(env, 1, &second).unwrap();
+            assert_eq!(get_token_uri(env, 1).unwrap(), second);
+        });
     }
 }

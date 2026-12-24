@@ -13,8 +13,8 @@
 //! * `263` — `ExpiredListing` — Marketplace listing or offer has expired.
 //! * `264` — `UnsupportedAsset` — Asset is not supported for marketplace or royalty operations.
 //! * `265` — `InsufficientPaymentWithAmount` — Buyer payment is insufficient; carries the expected amount.
-//! * `264` — `ListingNotFound` — Referenced marketplace listing does not exist.
-//! * `265` — `ListingAlreadyExists` — Duplicate active listing already exists for the same NFT.
+//! * `267` — `ListingNotFound` — Referenced marketplace listing does not exist.
+//! * `268` — `ListingAlreadyExists` — Duplicate active listing already exists for the same NFT.
 //! * `266` — `ListingExpired` — Marketplace listing has expired and can no longer be interacted with.
 
 use soroban_sdk::contracterror;
@@ -55,10 +55,10 @@ pub enum MarketplaceError {
     /// Buyer payment is insufficient; carries the expected amount.
     InsufficientPaymentWithAmount = 265,
     /// Referenced marketplace listing does not exist.
-    ListingNotFound = 264,
+    ListingNotFound = 267,
 
     /// Duplicate active listing already exists for the same NFT.
-    ListingAlreadyExists = 265,
+    ListingAlreadyExists = 268,
 
     /// Marketplace listing has expired and can no longer be interacted with.
     ListingExpired = 266,
@@ -77,8 +77,8 @@ impl MarketplaceError {
             MarketplaceError::ExpiredListing => 263,
             MarketplaceError::UnsupportedAsset => 264,
             MarketplaceError::InsufficientPaymentWithAmount => 265,
-            MarketplaceError::ListingNotFound => 264,
-            MarketplaceError::ListingAlreadyExists => 265,
+            MarketplaceError::ListingNotFound => 267,
+            MarketplaceError::ListingAlreadyExists => 268,
             MarketplaceError::ListingExpired => 266,
         }
     }
@@ -110,8 +110,8 @@ impl MarketplaceError {
             263 => Some(MarketplaceError::ExpiredListing),
             264 => Some(MarketplaceError::UnsupportedAsset),
             265 => Some(MarketplaceError::InsufficientPaymentWithAmount),
-            264 => Some(MarketplaceError::ListingNotFound),
-            265 => Some(MarketplaceError::ListingAlreadyExists),
+            267 => Some(MarketplaceError::ListingNotFound),
+            268 => Some(MarketplaceError::ListingAlreadyExists),
             266 => Some(MarketplaceError::ListingExpired),
             _ => None,
         }
@@ -149,7 +149,7 @@ pub const fn unsupported_asset(_asset: u32) -> MarketplaceError {
 ///
 /// The `expected` amount is retained so callers can surface it to the buyer;
 /// `provided` is accepted for symmetry with the validation site.
-pub fn insufficient_payment(expected: i128, _provided: i128) -> InsufficientPaymentError {
+pub fn insufficient_payment_with_amount(expected: i128, _provided: i128) -> InsufficientPaymentError {
     InsufficientPaymentError {
         error: MarketplaceError::InsufficientPaymentWithAmount,
         expected,
@@ -163,6 +163,8 @@ pub struct InsufficientPaymentError {
     pub error: MarketplaceError,
     /// The amount expected for the purchase.
     pub expected: i128,
+}
+
 /// Standardized error for a listing that does not exist.
 pub const fn listing_not_found() -> MarketplaceError {
     MarketplaceError::ListingNotFound
@@ -226,8 +228,8 @@ mod tests {
         assert_eq!(MarketplaceError::DuplicateListing.code(), 261);
         assert_eq!(MarketplaceError::InsufficientPayment.code(), 262);
         assert_eq!(MarketplaceError::ExpiredListing.code(), 263);
-        assert_eq!(MarketplaceError::ListingNotFound.code(), 264);
-        assert_eq!(MarketplaceError::ListingAlreadyExists.code(), 265);
+        assert_eq!(MarketplaceError::ListingNotFound.code(), 267);
+        assert_eq!(MarketplaceError::ListingAlreadyExists.code(), 268);
         assert_eq!(MarketplaceError::ListingExpired.code(), 266);
     }
 
@@ -289,7 +291,7 @@ mod tests {
     fn marketplace_error_from_code_rejects_unknown_codes() {
         assert!(MarketplaceError::from_code(0).is_none());
         assert!(MarketplaceError::from_code(259).is_none());
-        assert!(MarketplaceError::from_code(267).is_none());
+        assert!(MarketplaceError::from_code(269).is_none());
         assert!(MarketplaceError::from_code(9999).is_none());
     }
 
@@ -327,15 +329,18 @@ mod tests {
     fn unsupported_asset_helper_returns_correct_error() {
         let error = unsupported_asset(42);
         assert_eq!(error, MarketplaceError::UnsupportedAsset);
+    }
+
+    #[test]
     fn listing_not_found_helper_returns_correct_error() {
         let error = listing_not_found();
         assert_eq!(error, MarketplaceError::ListingNotFound);
-        assert_eq!(error.code(), 264);
+        assert_eq!(error.code(), 267);
     }
 
     #[test]
     fn insufficient_payment_helper_preserves_expected_amount() {
-        let error = insufficient_payment(1_000, 250);
+        let error = insufficient_payment_with_amount(1_000, 250);
         assert_eq!(error.error, MarketplaceError::InsufficientPaymentWithAmount);
         assert_eq!(error.error.code(), 265);
         assert_eq!(error.expected, 1_000);
@@ -351,10 +356,13 @@ mod tests {
             MarketplaceError::from_code(265),
             Some(MarketplaceError::InsufficientPaymentWithAmount)
         );
+    }
+
+    #[test]
     fn listing_already_exists_helper_returns_correct_error() {
         let error = listing_already_exists();
         assert_eq!(error, MarketplaceError::ListingAlreadyExists);
-        assert_eq!(error.code(), 265);
+        assert_eq!(error.code(), 268);
     }
 
     #[test]
@@ -379,7 +387,7 @@ mod tests {
         ];
         for error in errors {
             assert!(error.code() >= 260);
-            assert!(error.code() <= 266);
+            assert!(error.code() <= 268);
             assert!(!error.name().is_empty());
         }
     }

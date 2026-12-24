@@ -37,6 +37,7 @@ pub const BASIS_POINTS_SCALE: u32 = 10_000;
 
 pub const MAX_ROYALTY_BPS: u32 = 10_000;
 pub const MAX_PLATFORM_FEE_BPS: u32 = 1_000;
+pub const MAX_MARKETPLACE_FEE_BPS: u32 = 1_000;
 pub const MAX_BATCH_MINT_SIZE: u32 = 50;
 pub const MAX_COLLECTION_SIZE: u32 = 10_000;
 pub const MAX_COLLECTION_LIMIT: u32 = 100_000;
@@ -64,6 +65,8 @@ pub const MAX_COLLECTION_SYMBOL_BYTES: u32 = 16;
 pub const MAX_ADMINISTRATOR_COUNT: u32 = 20;
 /// Minimum platform fee basis points (0 = free).
 pub const MIN_PLATFORM_FEE_BPS: u32 = 0;
+/// Minimum marketplace fee basis points (0 = free).
+pub const MIN_MARKETPLACE_FEE_BPS: u32 = 0;
 /// Maximum listing/offer sale price (guards against i128 overflow in royalty math).
 pub const MAX_SALE_PRICE: i128 = i128::MAX / 2;
 /// Maximum mint cooldown period in seconds (~30 days).
@@ -97,6 +100,7 @@ pub const MIN_SALE_PRICE: i128 = 0;
 
 pub const DEFAULT_ROYALTY_BPS: u32 = 500;
 pub const DEFAULT_PLATFORM_FEE_BPS: u32 = 0;
+pub const DEFAULT_MARKETPLACE_FEE_BPS: u32 = 0;
 pub const DEFAULT_PAUSED: bool = false;
 pub const DEFAULT_NEXT_TOKEN_ID: u32 = 0;
 pub const DEFAULT_NEXT_BATCH_ID: u64 = 0;
@@ -166,8 +170,12 @@ pub mod instance_prefix {
     pub const SUPPLY: &str = "supply";
     /// Platform fee basis points.
     pub const FEE: &str = "fee";
+    /// Marketplace transaction fee basis points (separate from royalty fees).
+    pub const MARKETPLACE_FEE: &str = "marketplace_fee";
     /// Default royalty basis points.
     pub const ROYALTY: &str = "royalty";
+    /// Configurable maximum royalty basis points.
+    pub const MAX_ROYALTY: &str = "max_royalty";
     /// Auto-increment next token ID counter.
     pub const NEXT_TOKEN_ID: &str = "next_token_id";
     /// Auto-increment next batch ID counter.
@@ -333,6 +341,8 @@ mod tests {
         assert!(MAX_COLLECTION_SIZE <= MAX_COLLECTION_LIMIT);
         assert!(MIN_PLATFORM_FEE_BPS <= MAX_PLATFORM_FEE_BPS);
         assert!(MAX_PLATFORM_FEE_BPS < MAX_ROYALTY_BPS);
+        assert!(MIN_MARKETPLACE_FEE_BPS <= MAX_MARKETPLACE_FEE_BPS);
+        assert!(MAX_MARKETPLACE_FEE_BPS < MAX_ROYALTY_BPS);
         assert!(MAX_ROYALTY_BPS == BASIS_POINTS_SCALE);
     }
 
@@ -340,6 +350,7 @@ mod tests {
     fn defaults_are_within_limits() {
         assert!(DEFAULT_ROYALTY_BPS <= MAX_ROYALTY_BPS);
         assert!(DEFAULT_PLATFORM_FEE_BPS <= MAX_PLATFORM_FEE_BPS);
+        assert!(DEFAULT_MARKETPLACE_FEE_BPS <= MAX_MARKETPLACE_FEE_BPS);
         assert!(DEFAULT_NEXT_TOKEN_ID == 0);
         assert!(DEFAULT_NEXT_BATCH_ID == 0);
         assert!(DEFAULT_TOTAL_SUPPLY == 0);
