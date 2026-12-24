@@ -3,15 +3,15 @@
 //! This module provides comprehensive validation for all metadata fields,
 //! ensuring compliance with NFT standards and security best practices.
 
-use soroban_sdk::{Address, Env, String, Vec};
+use soroban_sdk::{Env, String, Vec};
 
 use crate::metadata::constants::*;
 use crate::metadata::types::{
-    Attribute, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    AnimationMetadata, Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata,
+    MetadataImage, RoyaltyMetadata, TokenMetadata,
 };
-use crate::metadata::types::{AnimationMetadata, Attribute, MetadataImage};
+use crate::storage_constants::MAX_ROYALTY_BPS;
 use crate::types::Error;
-use alloc::format;
 
 /// Supported URL protocols for metadata URIs and media fields.
 ///
@@ -38,26 +38,24 @@ pub const SUPPORTED_PROTOCOLS: &[&str] = &["https://", "ipfs://", "ar://"];
 /// validate_url(&env, &String::from_str(&env, "ipfs://QmHash"))?;
 /// ```
 pub fn validate_url(_env: &Env, url: &String) -> Result<(), Error> {
-    if url.is_empty() {
+    let bytes = url.to_bytes();
+    if bytes.is_empty() {
         return Err(Error::MalformedUrl);
     }
 
-    let url_str = alloc::format!("{:?}", url);
+    let supported_prefix = SUPPORTED_PROTOCOLS.iter().find(|protocol| {
+        let prefix = protocol.as_bytes();
+        bytes.len() > prefix.len() as u32
+            && prefix.iter().enumerate().all(|(index, expected)| {
+                bytes.get(index as u32) == Some(*expected)
+            })
+    });
 
-    let has_valid_protocol = SUPPORTED_PROTOCOLS
-        .iter()
-        .any(|protocol| url_str.starts_with(protocol));
-
-    if !has_valid_protocol {
+    if supported_prefix.is_none() {
         return Err(Error::UnsupportedProtocol);
     }
 
-    // Reject URLs that contain only the protocol prefix (no host/path).
-    let has_content = SUPPORTED_PROTOCOLS.iter().any(|protocol| {
-        url_str.starts_with(protocol) && url_str.len() > protocol.len()
-    });
-
-    if !has_content {
+    if bytes.iter().any(|byte| byte <= b' ' || byte == 0x7f) {
         return Err(Error::MalformedUrl);
     }
 
@@ -313,12 +311,12 @@ pub fn validate_attributes(attributes: &Vec<Attribute>) -> Result<(), Error> {
 /// - `address` must not be the contract's own address
 /// - `display_name`, when present, must be ≤ `MAX_DISPLAY_NAME_LENGTH` characters
 pub fn validate_creator_metadata(env: &Env, creator: &CreatorMetadata) -> Result<(), Error> {
-    if creator.address == env.current_contract_address() {
+    if creator.creator_address == env.current_contract_address() {
         return Err(Error::InvalidAddress);
     }
 
     if let Some(ref name) = creator.display_name {
-        if name.len() > MAX_DISPLAY_NAME_LENGTH {
+        if name.is_empty() || name.len() > MAX_DISPLAY_NAME_LENGTH {
             return Err(Error::InvalidURI);
         }
     }
@@ -340,10 +338,7 @@ pub fn validate_creator_metadata(env: &Env, creator: &CreatorMetadata) -> Result
 /// - `recipient` must be a valid, non-zero address
 /// - `percentage` must be within `0..=MAX_ROYALTY_BPS` basis points
 pub fn validate_royalty_metadata(royalty: &RoyaltyMetadata) -> Result<(), Error> {
-    if royalty.recipient == Address::from_str(&Env::default(), "") {
-        return Err(Error::InvalidAddress);
-    }
-
+    // Soroban Address values are validated by the host when constructed.
     if royalty.percentage > MAX_ROYALTY_BPS {
         return Err(Error::InvalidRoyalty);
     }
@@ -379,15 +374,43 @@ pub fn validate_collection_metadata(
         return Err(Error::InvalidURI);
     }
 
-    validate_description(&collection.description)?;
+    if collection.description.len() > MAX_DESCRIPTION_LENGTH {
+        return Err(Error::InvalidURI);
+    }
 
-    if let Some(ref banner) = collection.banner_uri {
-        if !banner.is_empty() {
-            validate_metadata_uri(env, banner)?;
-        }
+    if !collection.banner_uri.is_empty() {
+        validate_metadata_uri(env, &collection.banner_uri)?;
     }
 
     Ok(())
+}
+
+/// Validate every field of the marketplace-facing token metadata object.
+pub fn validate_token_metadata(env: &Env, metadata: &TokenMetadata) -> Result<(), Error> {
+    validate_metadata_uri(env, &metadata.metadata_uri)?;
+    validate_image_url(env, &metadata.image)?;
+    validate_animation_url(env, &metadata.animation_url)?;
+    validate_description(&metadata.description)?;
+    validate_external_url(env, &metadata.external_url)?;
+    validate_attributes(&metadata.attributes)
+}
+
+/// Validate the complete clip metadata record before it is persisted.
+pub fn validate_clip_metadata(env: &Env, metadata: &ClipMetadata) -> Result<(), Error> {
+    validate_metadata_uri(env, &metadata.metadata_uri)?;
+    validate_image_url(env, &metadata.image)?;
+    if let Some(ref thumbnail) = metadata.thumbnail {
+        validate_metadata_image(env, thumbnail)?;
+    }
+    validate_animation_url(env, &metadata.animation_url)?;
+    validate_description(&metadata.description)?;
+    validate_external_url(env, &metadata.external_url)?;
+    validate_attributes(&metadata.attributes)
+}
+
+/// Canonical metadata validation entry point used before storage.
+pub fn validate_metadata(env: &Env, metadata: &TokenMetadata) -> Result<(), Error> {
+    validate_token_metadata(env, metadata)
 }
 
 #[cfg(test)]
@@ -1179,5 +1202,65 @@ mod tests {
             validate_animation_metadata(&env, &animation),
             Err(Error::UnsupportedProtocol)
         );
+    }
+}
+
+#[cfg(test)]
+mod issue_1474_tests {
+    use super::*;
+    use soroban_sdk::{Env, String};
+
+    #[test]
+    fn accepts_valid_token_metadata_before_storage() {
+        let env = Env::default();
+        let metadata = TokenMetadata::new(&env, String::from_str(&env, "ipfs://metadata"));
+        assert_eq!(validate_metadata(&env, &metadata), Ok(()));
+    }
+
+    #[test]
+    fn rejects_missing_or_unsupported_metadata_uri() {
+        let env = Env::default();
+        let missing = TokenMetadata::new(&env, String::from_str(&env, ""));
+        let unsupported = TokenMetadata::new(&env, String::from_str(&env, "ftp://metadata"));
+        assert_eq!(validate_metadata(&env, &missing), Err(Error::InvalidURI));
+        assert_eq!(validate_metadata(&env, &unsupported), Err(Error::InvalidURI));
+    }
+
+    #[test]
+    fn rejects_invalid_optional_image_uri() {
+        let env = Env::default();
+        let mut metadata = TokenMetadata::new(&env, String::from_str(&env, "https://example.com/meta.json"));
+        metadata.image = Some(String::from_str(&env, "ftp://example.com/image.png"));
+        assert!(validate_token_metadata(&env, &metadata).is_err());
+    }
+
+    #[test]
+    fn rejects_royalty_percentage_above_one_hundred_percent() {
+        let env = Env::default();
+        let royalty = RoyaltyMetadata {
+            recipient: soroban_sdk::Address::generate(&env),
+            percentage: MAX_ROYALTY_BPS + 1,
+        };
+        assert_eq!(validate_royalty_metadata(&royalty), Err(Error::InvalidRoyalty));
+    }
+
+    #[test]
+    fn validates_collection_metadata_fields() {
+        let env = Env::default();
+        let valid = CollectionMetadata::new(
+            String::from_str(&env, "Clips"),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Short-form video clips"),
+            String::from_str(&env, "ipfs://banner"),
+        );
+        assert_eq!(validate_collection_metadata(&env, &valid), Ok(()));
+
+        let invalid = CollectionMetadata::new(
+            String::from_str(&env, ""),
+            String::from_str(&env, "CLIP"),
+            String::from_str(&env, "Short-form video clips"),
+            String::from_str(&env, ""),
+        );
+        assert_eq!(validate_collection_metadata(&env, &invalid), Err(Error::InvalidURI));
     }
 }

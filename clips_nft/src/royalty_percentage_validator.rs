@@ -1,4 +1,4 @@
-//! Royalty percentage validation (issues #790, #1204).
+//! Royalty percentage validation (issues #790, #1204, #1454).
 //!
 //! Ensures any royalty percentage submitted to the contract falls within the
 //! configured contract limits before it is accepted:
@@ -18,7 +18,7 @@
 //! - [`Error::RoyaltyTooHigh`] — valid BPS value above the configured maximum
 //!   (standardized as `RoyaltyAboveMaximum`).
 //!
-//! # Acceptance criteria (issue #1204)
+//! # Acceptance criteria (issues #1204, #1454)
 //! - Validate basis-point values
 //! - Enforce maximum royalty configuration
 //! - Reject invalid percentages
@@ -304,6 +304,96 @@ mod tests {
                 validate_royalty_percentage(env, 501),
                 Err(royalty_above_maximum())
             );
+        });
+    }
+}
+
+#[cfg(test)]
+mod issue_1473_tests {
+    use super::*;
+    use crate::maximum_royalty::set_max_royalty_bps;
+    use crate::AtomicMintContract;
+    use soroban_sdk::Env;
+
+    fn with_contract<F: FnOnce(&Env)>(f: F) {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(AtomicMintContract, ());
+        env.as_contract(&contract_id, || f(&env));
+    }
+
+    #[test]
+    fn accepts_zero_and_hard_maximum() {
+        with_contract(|env| {
+            assert_eq!(validate_royalty_percentage(env, 0), Ok(()));
+            assert_eq!(validate_royalty_percentage(env, MAX_ROYALTY_BPS as i32), Ok(()));
+        });
+    }
+
+    #[test]
+    fn rejects_negative_and_over_one_hundred_percent() {
+        with_contract(|env| {
+            assert_eq!(validate_royalty_percentage(env, -1), Err(Error::InvalidBasisPoints));
+            assert_eq!(
+                validate_royalty_percentage(env, MAX_ROYALTY_BPS as i32 + 1),
+                Err(Error::InvalidBasisPoints)
+            );
+        });
+    }
+
+    #[test]
+    fn enforces_configured_royalty_cap() {
+        with_contract(|env| {
+            set_max_royalty_bps(env, 750).unwrap();
+            assert_eq!(validate_royalty_percentage(env, 750), Ok(()));
+            assert_eq!(validate_royalty_percentage(env, 751), Err(Error::RoyaltyTooHigh));
+        });
+    }
+}
+
+// ─── Issue #1454 boundary coverage ───────────────────────────────────────────
+
+#[cfg(test)]
+mod issue_1454_tests {
+    use super::*;
+    use crate::maximum_royalty::set_max_royalty_bps;
+    use crate::AtomicMintContract;
+    use soroban_sdk::Env;
+
+    fn with_contract<F: FnOnce(&Env)>(f: F) {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(AtomicMintContract, ());
+        env.as_contract(&contract_id, || f(&env));
+    }
+
+    #[test]
+    fn validates_basis_point_boundaries() {
+        with_contract(|env| {
+            assert_eq!(validate_royalty_percentage(env, 0), Ok(()));
+            assert_eq!(validate_royalty_percentage(env, MAX_ROYALTY_BPS as i32), Ok(()));
+            assert_eq!(
+                validate_royalty_percentage(env, MAX_ROYALTY_BPS as i32 + 1),
+                Err(Error::InvalidBasisPoints)
+            );
+            assert_eq!(validate_royalty_percentage(env, -1), Err(Error::InvalidBasisPoints));
+        });
+    }
+
+    #[test]
+    fn enforces_maximum_royalty_configuration() {
+        with_contract(|env| {
+            set_max_royalty_bps(env, 250).unwrap();
+            assert_eq!(validate_royalty_percentage(env, 250), Ok(()));
+            assert_eq!(validate_royalty_percentage(env, 251), Err(Error::RoyaltyTooHigh));
+        });
+    }
+
+    #[test]
+    fn rejects_invalid_percentages() {
+        with_contract(|env| {
+            assert_eq!(validate_royalty_percentage(env, i32::MIN), Err(Error::InvalidBasisPoints));
+            assert_eq!(validate_royalty_percentage(env, 10_001), Err(Error::InvalidBasisPoints));
         });
     }
 }

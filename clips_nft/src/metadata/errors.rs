@@ -123,28 +123,19 @@ mod tests {
             MetadataError::InvalidField as u32,
             MetadataError::InvalidAttribute as u32,
             MetadataError::SerializationError as u32,
-        ];
-
-        assert_eq!(errors.len(), 10, "All error codes should be unique");
-        for i in 0..errors.len() {
-            for j in (i + 1)..errors.len() {
-                assert_ne!(
-                    errors[i], errors[j],
-                    "Error codes at index {} and {} should be unique",
-                    i, j
-                );
             MetadataError::InvalidCreator as u32,
             MetadataError::InvalidRoyalty as u32,
             MetadataError::InvalidCollection as u32,
         ];
 
-        assert_eq!(errors.len(), 8, "All error codes should be unique");
+        assert_eq!(errors.len(), 13, "All metadata error codes should be unique");
         for i in 0..errors.len() {
             for j in (i + 1)..errors.len() {
                 assert_ne!(errors[i], errors[j]);
             }
         }
     }
+
     #[ignore]
     #[test]
     fn test_error_codes_start_at_100() {

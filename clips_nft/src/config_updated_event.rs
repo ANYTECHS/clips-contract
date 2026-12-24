@@ -96,8 +96,6 @@ pub fn emit_address_change(
     true
 }
 
-/// Emit a `"cfg_updt"` event for a boolean setting, skipping unchanged values.
-pub fn emit_boolean_change(
 /// Emit a `"cfg_updt"` event for a string setting (e.g. metadata base URI),
 /// skipping unchanged values.
 ///
@@ -144,12 +142,24 @@ pub fn emit_bool_change(
         field,
         ConfigValue::Boolean(previous),
         ConfigValue::Boolean(new),
-        ConfigValue::Bool(previous),
-        ConfigValue::Bool(new),
         admin,
         timestamp,
     );
     true
+}
+
+/// Emit a `"cfg_updt"` event for a boolean setting, skipping unchanged values.
+///
+/// Returns `true` when an event was emitted.
+pub fn emit_boolean_change(
+    env: &Env,
+    field: ConfigField,
+    previous: bool,
+    new: bool,
+    admin: &Address,
+    timestamp: u64,
+) -> bool {
+    emit_bool_change(env, field, previous, new, admin, timestamp)
 }
 
 #[cfg(test)]

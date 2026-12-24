@@ -4,6 +4,12 @@
 //!
 //! # Storage
 //! Key: `DataKey::ClipMinted(clip_id)` → bool (persistent)
+//!
+//! # Relationship with `clip_id_storage`
+//! The authoritative bidirectional token ↔ clip mapping lives in `clip_id_storage`
+//! (`DataKey::TokenClipId` and `DataKey::ClipIdMinted`). This index is a lightweight
+//! existence guard used to reject duplicate clip IDs; it must be kept consistent with
+//! `clip_id_storage::save_clip_id` so the index and the mapping cannot diverge.
 
 use soroban_sdk::Env;
 
@@ -97,6 +103,13 @@ mod tests {
             assert!(clip_exists(env, 1));
             assert!(clip_exists(env, 2));
             assert!(!clip_exists(env, 3));
+    fn save_clip_id_keeps_index_and_mapping_consistent() {
+        with_contract(|env| {
+            let token_id = 1u32;
+            let clip_id = 99u32;
+            crate::clip_id_storage::save_clip_id(env, token_id, clip_id).unwrap();
+            assert!(crate::clip_id_storage::is_clip_mapped(env, clip_id));
+            assert!(clip_exists(env, clip_id));
         });
     }
 }

@@ -33,14 +33,20 @@ pub enum StorageKey {
     SupportedCurrencies,
     /// Contract platform fee configuration.
     PlatformFee,
+    /// Marketplace transaction fee configuration (separate from royalty fees).
+    MarketplaceFee,
     /// Recipient address for platform fees.
     PlatformRecipient,
     /// Default royalty basis points (applied when no per-token override is set).
     DefaultRoyaltyBps,
+    /// Configurable maximum royalty basis points ceiling.
+    MaximumRoyaltyBps,
     /// Total platform revenue accumulated (in smallest unit).
     PlatformRevenue,
     /// Configurable maximum allowed size in bytes for a metadata URI.
     MaxMetadataSize,
+    /// Configurable maximum number of NFTs that can be minted in a single transaction.
+    MaxBatchMintSize,
     /// Global metadata schema version used for migrations.
     MetadataVersion,
     /// Total count of tokens minted across all time (independent counter).
@@ -73,6 +79,8 @@ pub enum StorageKey {
     Royalty(u32),
     /// Maps clip_id to token_id to prevent double-minting (prefix: `KEY_PREFIX_CLIP`).
     ClipIdMinted(u32),
+    /// Reverse mapping: clip_id to token_id (prefix: `KEY_PREFIX_CLIP`).
+    ClipIdToToken(u32),
     /// Blacklisted status for an address (prefix: `KEY_PREFIX_BLACKLIST`).
     Blacklisted(Address),
     /// Single-token approval: address approved to transfer token_id (prefix: `KEY_PREFIX_APPROVAL`).
@@ -166,9 +174,10 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         | StorageKey::RoyaltyHistory(_)
         | StorageKey::RoyaltyRecipient(_)
         | StorageKey::RoyaltyPercentage(_) => Some(KEY_PREFIX_ROYALTY),
-        StorageKey::ClipIdMinted(_) | StorageKey::ClipMinted(_) | StorageKey::TokenClipId(_) => {
-            Some(KEY_PREFIX_CLIP)
-        }
+        StorageKey::ClipIdMinted(_)
+        | StorageKey::ClipIdToToken(_)
+        | StorageKey::ClipMinted(_)
+        | StorageKey::TokenClipId(_) => Some(KEY_PREFIX_CLIP),
         StorageKey::Blacklisted(_) => Some(KEY_PREFIX_BLACKLIST),
         StorageKey::Approval(_) | StorageKey::OperatorApproval(_, _) => Some(KEY_PREFIX_APPROVAL),
         StorageKey::CollectionSupply(_)
