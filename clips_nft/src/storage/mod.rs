@@ -1,9 +1,30 @@
-//! Contract storage module — issue #1151.
+//! Contract storage module — issue #1526 (base module, originally #1151).
 //!
-//! Organises all persistent and instance storage helpers behind one module tree
-//! so entry points never touch raw storage keys directly.
+//! This module is the single facade responsible for managing all persistent
+//! contract data. Entry points should never touch raw storage keys directly;
+//! instead they go through the helpers re-exported here.
 //!
-//! # Sub-modules
+//! # Storage architecture
+//!
+//! Soroban exposes two storage namespaces, and this module keeps the split
+//! explicit:
+//!
+//! * **Instance storage** — small, frequently-read contract state that lives
+//!   alongside the contract instance (configuration, owner, administrators).
+//!   It is accessed through the generic helpers [`get`], [`set`], [`remove`]
+//!   and [`has`], which all operate on a [`StorageKey`].
+//! * **Persistent storage** — long-lived, per-record data (e.g. NFT records)
+//!   that must survive independently of the instance. Feature modules own
+//!   these keys and expose typed accessors.
+//!
+//! # Key enum
+//!
+//! Every on-chain key is a variant of [`StorageKey`] (see [`keys`]). Using a
+//! compact enum instead of raw `Symbol`/`Bytes` values keeps key construction
+//! in one place, prevents accidental collisions between features, and makes
+//! the full storage layout auditable from a single file.
+//!
+//! # Feature-organised sub-modules
 //!
 //! | Module            | Issue  | Responsibility                                    |
 //! |-------------------|--------|---------------------------------------------------|
@@ -21,11 +42,29 @@
 //! | [`royalty_history`] | #1542 | Royalty payment history (store / retrieve)       |
 //! | [`royalty`]       | #1540  | Royalty info per NFT (save / update / retrieve)   |
 //!
+//! # Error mapping
+//!
+//! All storage helpers return `Result<_, StorageError>`. Missing entries are
+//! mapped to [`StorageError::StorageNotFound`] rather than panicking, and
+//! malformed or conflicting writes surface as the dedicated constructors in
+//! [`errors`] (e.g. [`invalid_storage_key`], [`storage_conflict`],
+//! [`duplicate_record`]). Callers can therefore propagate storage failures
+//! with `?` and translate them at the contract boundary.
+//!
+//! # Usage conventions
+//!
+//! * Read with [`get`] / [`has`], write with [`set`], delete with [`remove`].
+//! * Prefer the feature helpers ([`get_config`], [`get_owner`], [`is_admin`],
+//!   …) over the generic helpers whenever a typed accessor exists.
+//! * Never construct storage keys outside of [`keys`].
+//!
 //! # Re-exports
 //!
-//! The most commonly used helpers are re-exported from the crate root of this
+//! The most commonly used helpers are re-exported from the root of this
 //! module so callers can write `storage::get_config(env)` without importing
 //! the nested path.
+
+use soroban_sdk::{Env, IntoVal, TryFromVal, Val};
 
 pub mod administrator;
 pub mod config;
@@ -39,6 +78,45 @@ pub mod royalty_recipient_storage;
 pub mod royalty;
 pub mod treasury_wallet;
 pub mod token_uri;
+
+// ── Generic typed helpers (instance storage) ──────────────────────────────────
+
+/// Read a value of type `T` from instance storage under `key`.
+///
+/// Returns [`StorageError::StorageNotFound`] when no entry exists for `key`.
+pub fn get<T>(env: &Env, key: &StorageKey) -> Result<T, StorageError>
+where
+    T: TryFromVal<Env, Val>,
+{
+    let raw: Val = env
+        .storage()
+        .instance()
+        .get(key)
+        .ok_or(StorageError::StorageNotFound)?;
+    T::try_from_val(env, &raw).map_err(|_| invalid_storage_key())
+}
+
+/// Write a value of type `T` into instance storage under `key`.
+pub fn set<T>(env: &Env, key: &StorageKey, value: &T) -> Result<(), StorageError>
+where
+    T: IntoVal<Env, Val>,
+{
+    env.storage().instance().set(key, value);
+    Ok(())
+}
+
+/// Remove the entry stored under `key` from instance storage.
+///
+/// Removing a key that is not present is a no-op and succeeds.
+pub fn remove(env: &Env, key: &StorageKey) -> Result<(), StorageError> {
+    env.storage().instance().remove(key);
+    Ok(())
+}
+
+/// Return `true` when an entry exists in instance storage under `key`.
+pub fn has(env: &Env, key: &StorageKey) -> Result<bool, StorageError> {
+    Ok(env.storage().instance().has(key))
+}
 
 // ── Convenience re-exports ────────────────────────────────────────────────────
 
