@@ -111,5 +111,11 @@ pub mod config;
 pub mod initialization;
 pub mod pause;
 
+// Re-export the configuration update event so callers can emit it through the
+// unified `events` namespace (issue #1520).
+pub use config::{
+    emit_config_updated, ConfigUpdatedEvent, CONFIG_UPDATED_TOPIC,
+};
+
 #[cfg(test)]
 mod tests;

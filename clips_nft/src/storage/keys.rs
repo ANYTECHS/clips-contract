@@ -1,9 +1,9 @@
 use soroban_sdk::{contracttype, Address, BytesN, String};
 
 use crate::storage_constants::{
-    KEY_PREFIX_APPROVAL, KEY_PREFIX_BLACKLIST, KEY_PREFIX_CLIP, KEY_PREFIX_COLLECTION,
-    KEY_PREFIX_CREATOR, KEY_PREFIX_FROZEN, KEY_PREFIX_LISTING, KEY_PREFIX_METADATA,
-    KEY_PREFIX_NONCE, KEY_PREFIX_OFFER, KEY_PREFIX_OWNER, KEY_PREFIX_ROYALTY,
+    KEY_PREFIX_ADMIN, KEY_PREFIX_APPROVAL, KEY_PREFIX_BLACKLIST, KEY_PREFIX_CLIP,
+    KEY_PREFIX_COLLECTION, KEY_PREFIX_CREATOR, KEY_PREFIX_FROZEN, KEY_PREFIX_LISTING,
+    KEY_PREFIX_METADATA, KEY_PREFIX_NONCE, KEY_PREFIX_OFFER, KEY_PREFIX_OWNER, KEY_PREFIX_ROYALTY,
     KEY_PREFIX_SALE_HISTORY, KEY_PREFIX_SIGNATURE, KEY_PREFIX_TOKEN, KEY_PREFIX_WALLET,
 };
 
@@ -33,14 +33,20 @@ pub enum StorageKey {
     SupportedCurrencies,
     /// Contract platform fee configuration.
     PlatformFee,
+    /// Marketplace transaction fee configuration (separate from royalty fees).
+    MarketplaceFee,
     /// Recipient address for platform fees.
     PlatformRecipient,
     /// Default royalty basis points (applied when no per-token override is set).
     DefaultRoyaltyBps,
+    /// Configurable maximum royalty basis points ceiling.
+    MaximumRoyaltyBps,
     /// Total platform revenue accumulated (in smallest unit).
     PlatformRevenue,
     /// Configurable maximum allowed size in bytes for a metadata URI.
     MaxMetadataSize,
+    /// Configurable maximum number of NFTs that can be minted in a single transaction.
+    MaxBatchMintSize,
     /// Global metadata schema version used for migrations.
     MetadataVersion,
     /// Total count of tokens minted across all time (independent counter).
@@ -77,6 +83,8 @@ pub enum StorageKey {
     NftRoyalty(u32),
     /// Maps clip_id to token_id to prevent double-minting (prefix: `KEY_PREFIX_CLIP`).
     ClipIdMinted(u32),
+    /// Reverse mapping: clip_id to token_id (prefix: `KEY_PREFIX_CLIP`).
+    ClipIdToToken(u32),
     /// Blacklisted status for an address (prefix: `KEY_PREFIX_BLACKLIST`).
     Blacklisted(Address),
     /// Single-token approval: address approved to transfer token_id (prefix: `KEY_PREFIX_APPROVAL`).
@@ -147,8 +155,10 @@ pub enum StorageKey {
     MetadataRecord(String),
     /// Direct token owner address record (prefix: `KEY_PREFIX_OWNER`).
     TokenOwner(u32),
-    /// Administrator accounts status.
+    /// Administrator accounts status (prefix: `KEY_PREFIX_ADMIN`).
     Administrator(Address),
+    /// Treasury wallet address responsible for receiving platform fees.
+    TreasuryWallet,
 }
 
 /// Returns the centralized key-prefix literal associated with a `StorageKey` variant.
@@ -171,9 +181,10 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         | StorageKey::RoyaltyHistory(_)
         | StorageKey::RoyaltyRecipient(_)
         | StorageKey::RoyaltyPercentage(_) => Some(KEY_PREFIX_ROYALTY),
-        StorageKey::ClipIdMinted(_) | StorageKey::ClipMinted(_) | StorageKey::TokenClipId(_) => {
-            Some(KEY_PREFIX_CLIP)
-        }
+        StorageKey::ClipIdMinted(_)
+        | StorageKey::ClipIdToToken(_)
+        | StorageKey::ClipMinted(_)
+        | StorageKey::TokenClipId(_) => Some(KEY_PREFIX_CLIP),
         StorageKey::Blacklisted(_) => Some(KEY_PREFIX_BLACKLIST),
         StorageKey::Approval(_) | StorageKey::OperatorApproval(_, _) => Some(KEY_PREFIX_APPROVAL),
         StorageKey::CollectionSupply(_)
@@ -186,6 +197,7 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         StorageKey::UsedSignature(_) => Some(KEY_PREFIX_SIGNATURE),
         StorageKey::Nonce(_) => Some(KEY_PREFIX_NONCE),
         StorageKey::TokenOwner(_) | StorageKey::OwnerTokens(_) => Some(KEY_PREFIX_OWNER),
+        StorageKey::Administrator(_) => Some(KEY_PREFIX_ADMIN),
         _ => None,
     }
 }
@@ -193,13 +205,102 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::{testutils::Address as _, Env};
-    #[ignore]
+    use soroban_sdk::{testutils::Address as _, Env, IntoVal, Val};
+
     #[test]
-    fn test_storage_key_variants_distinguishability() {
-        // Simple test to ensure variants compile and are distinct
-        let key_admin = StorageKey::Admin;
-        let key_paused = StorageKey::Paused;
-        assert_ne!(key_admin, key_paused);
+    fn test_storage_key_variants_are_unique() {
+        let env = Env::default();
+        let addr = Address::generate(&env);
+        let other = Address::generate(&env);
+        let bytes = BytesN::from_array(&env, &[7u8; 32]);
+        let s = String::from_str(&env, "sample");
+
+        let keys: Vec<StorageKey> = vec![
+            StorageKey::Admin,
+            StorageKey::NextTokenId,
+            StorageKey::NextBatchId,
+            StorageKey::TotalSupply,
+            StorageKey::Paused,
+            StorageKey::Signer,
+            StorageKey::Config,
+            StorageKey::SupportedCurrencies,
+            StorageKey::PlatformFee,
+            StorageKey::PlatformRecipient,
+            StorageKey::DefaultRoyaltyBps,
+            StorageKey::PlatformRevenue,
+            StorageKey::MaxMetadataSize,
+            StorageKey::MetadataVersion,
+            StorageKey::TokenCounter,
+            StorageKey::ContractVersion,
+            StorageKey::Name,
+            StorageKey::Symbol,
+            StorageKey::CollectionMetadata,
+            StorageKey::ListingCounter,
+            StorageKey::MarketplaceConfig,
+            StorageKey::TreasuryWallet,
+            StorageKey::Listings(1),
+            StorageKey::Offers(1),
+            StorageKey::SaleHistory(1),
+            StorageKey::Token(1),
+            StorageKey::Metadata(1),
+            StorageKey::Royalty(1),
+            StorageKey::ClipIdMinted(1),
+            StorageKey::Blacklisted(addr.clone()),
+            StorageKey::Approval(1),
+            StorageKey::OperatorApproval(addr.clone(), other.clone()),
+            StorageKey::CollectionSupply(1),
+            StorageKey::TokenClipId(1),
+            StorageKey::ClipMinted(1),
+            StorageKey::ViralityScore(1),
+            StorageKey::SocialPlatform(1),
+            StorageKey::VideoSourceId(1),
+            StorageKey::VideoSourceUrl(1),
+            StorageKey::MetadataIndex(s.clone()),
+            StorageKey::ApprovedMinter(addr.clone()),
+            StorageKey::WalletTokens(addr.clone()),
+            StorageKey::Creator(1),
+            StorageKey::FrozenToken(1),
+            StorageKey::RoyaltyHistory(1),
+            StorageKey::RoyaltyRecipient(1),
+            StorageKey::TokenUri(1),
+            StorageKey::ClipInfo(1),
+            StorageKey::MetadataTimestamps(1),
+            StorageKey::MetadataUpdated(1),
+            StorageKey::UsedSignature(bytes),
+            StorageKey::Nonce(addr.clone()),
+            StorageKey::ThumbnailUri(1),
+            StorageKey::PreviewVideoUri(1),
+            StorageKey::Thumbnail(1),
+            StorageKey::PreviewUri(1),
+            StorageKey::RoyaltyPercentage(1),
+            StorageKey::CreatorTokens(addr.clone()),
+            StorageKey::OwnerTokens(addr.clone()),
+            StorageKey::TokenCollection(1),
+            StorageKey::CollectionRegistered(1),
+            StorageKey::CollectionMembers(1),
+            StorageKey::MetadataRecord(s),
+            StorageKey::TokenOwner(1),
+            StorageKey::Administrator(addr),
+        ];
+
+        let mut serialized: Vec<Val> = Vec::new();
+        for key in keys.iter() {
+            let val: Val = key.clone().into_val(&env);
+            assert!(
+                !serialized.contains(&val),
+                "duplicate storage key detected: {:?}",
+                key
+            );
+            serialized.push(val);
+        }
+    }
+
+    #[test]
+    fn test_key_prefix_for_expected_prefixes() {
+        assert_eq!(key_prefix_for(&StorageKey::TreasuryWallet), None);
+        assert_eq!(key_prefix_for(&StorageKey::TokenOwner(1)), Some(KEY_PREFIX_OWNER));
+        assert_eq!(key_prefix_for(&StorageKey::OwnerTokens(Address::generate(&Env::default()))), Some(KEY_PREFIX_OWNER));
+        assert_eq!(key_prefix_for(&StorageKey::Config), None);
+        assert_eq!(key_prefix_for(&StorageKey::Admin), None);
     }
 }

@@ -28,21 +28,38 @@ pub use crate::storage_constants::{DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS};
 
 // ─── Public API ────────────────────────────────────────────────────────────────
 
+/// Validate a default royalty value in basis points against both the hard BPS
+/// range (`0..=MAX_ROYALTY_BPS`) and the administrator-configured maximum
+/// royalty ceiling.
+///
+/// # Errors
+/// - [`Error::InvalidBasisPoints`] when `bps > MAX_ROYALTY_BPS` (`10_000`).
+/// - [`Error::RoyaltyTooHigh`] when `bps` exceeds the configured maximum
+///   royalty ceiling (`maximum_royalty::get_max_royalty_bps`).
+pub fn validate_default_royalty_bps(env: &Env, bps: u32) -> Result<(), Error> {
+    if bps > MAX_ROYALTY_BPS {
+        return Err(Error::InvalidBasisPoints);
+    }
+    crate::maximum_royalty::validate_royalty_within_max(env, bps)?;
+    Ok(())
+}
+
 /// Persist the contract-wide default royalty in basis points.
 ///
 /// # Arguments
 /// * `env` — Soroban execution environment.
-/// * `bps` — Royalty in basis points. Must be in `0..=10_000` (0 %–100 %).
+/// * `bps` — Royalty in basis points. Must be in `0..=10_000` (0 %–100 %) and
+///   at or below the configured maximum royalty ceiling.
 ///
 /// # Errors
-/// Returns [`Error::InvalidBasisPoints`] when `bps > MAX_ROYALTY_BPS`.
+/// - [`Error::InvalidBasisPoints`] when `bps > MAX_ROYALTY_BPS`.
+/// - [`Error::RoyaltyTooHigh`] when `bps` exceeds the configured maximum
+///   royalty ceiling.
 ///
 /// # Storage
 /// Written to `DataKey::DefaultRoyaltyBps` in instance storage.
 pub fn set_default_royalty_bps(env: &Env, bps: u32) -> Result<(), Error> {
-    if bps > MAX_ROYALTY_BPS {
-        return Err(Error::InvalidBasisPoints);
-    }
+    validate_default_royalty_bps(env, bps)?;
     env.storage()
         .instance()
         .set(&DataKey::DefaultRoyaltyBps, &bps);
@@ -161,6 +178,22 @@ mod tests {
         with_contract(|env| {
             set_default_royalty_bps(env, 500).unwrap();
             assert!(has_default_royalty_bps(env));
+        });
+    }
+
+    // ── Interaction with configured maximum royalty ───────────────────────────
+    #[test]
+    fn respects_configured_maximum_royalty_ceiling() {
+        with_contract(|env| {
+            crate::maximum_royalty::set_max_royalty_bps(env, 1_500).unwrap();
+            assert!(set_default_royalty_bps(env, 1_500).is_ok());
+            assert_eq!(get_default_royalty_bps(env), 1_500);
+            assert_eq!(
+                set_default_royalty_bps(env, 1_501),
+                Err(Error::RoyaltyTooHigh)
+            );
+            // Previous valid value remains intact after rejection.
+            assert_eq!(get_default_royalty_bps(env), 1_500);
         });
     }
 }

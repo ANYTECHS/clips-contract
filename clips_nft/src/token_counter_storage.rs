@@ -1,7 +1,7 @@
 //! Token counter storage — maintains the total number of NFTs minted.
 //!
 //! Provides a single monotonically-increasing counter that is incremented
-//! on every successful mint.  Satisfies issue #504: increment counter,
+//! on every successful mint.  Satisfies issue #1533: increment counter,
 //! read counter, reset during tests.
 //!
 //! # Storage
@@ -16,7 +16,7 @@ use crate::types::{DataKey, Error};
 
 /// Return the current total number of NFTs minted.
 ///
-/// Defaults to  when no mint has occurred yet.
+/// Defaults to `DEFAULT_TOKEN_COUNTER` (0) when no mint has occurred yet.
 pub fn read_token_count(env: &Env) -> u32 {
     env.storage()
         .instance()
@@ -42,7 +42,7 @@ pub fn increment_token_count(env: &Env) -> Result<u32, Error> {
 
 // ── Reset (test helper) ───────────────────────────────────────────────────────
 
-/// Reset the counter to .
+/// Reset the counter to `value`.
 ///
 /// Intended for test setup and migration tooling only — do not call from
 /// production mint paths.
@@ -66,14 +66,12 @@ mod tests {
     }
 
     // ── read_token_count ──────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn read_returns_zero_before_any_mint() {
         with_contract(|env| {
             assert_eq!(read_token_count(env), 0);
         });
     }
-    #[ignore]
     #[test]
     fn read_reflects_incremented_value() {
         with_contract(|env| {
@@ -83,14 +81,12 @@ mod tests {
     }
 
     // ── increment_token_count ─────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn increment_starts_from_zero_and_returns_new_value() {
         with_contract(|env| {
             assert_eq!(increment_token_count(env).unwrap(), 1);
         });
     }
-    #[ignore]
     #[test]
     fn increment_is_strictly_monotonic() {
         with_contract(|env| {
@@ -100,7 +96,6 @@ mod tests {
             assert_eq!(read_token_count(env), 3);
         });
     }
-    #[ignore]
     #[test]
     fn increment_returns_overflow_error_at_u32_max() {
         with_contract(|env| {
@@ -112,7 +107,6 @@ mod tests {
     }
 
     // ── reset_token_count ─────────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn reset_to_zero_clears_counter() {
         with_contract(|env| {
@@ -122,7 +116,6 @@ mod tests {
             assert_eq!(read_token_count(env), 0);
         });
     }
-    #[ignore]
     #[test]
     fn reset_to_arbitrary_value() {
         with_contract(|env| {
@@ -130,7 +123,6 @@ mod tests {
             assert_eq!(read_token_count(env), 42);
         });
     }
-    #[ignore]
     #[test]
     fn increment_after_reset_continues_from_reset_value() {
         with_contract(|env| {
@@ -139,7 +131,6 @@ mod tests {
             assert_eq!(read_token_count(env), 11);
         });
     }
-    #[ignore]
     #[test]
     fn multiple_resets_work_independently() {
         with_contract(|env| {

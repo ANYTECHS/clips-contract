@@ -25,6 +25,8 @@ pub enum StorageError {
     InvalidStorageKey = 3,
     /// An attempt was made to insert a record that already exists.
     DuplicateRecord = 4,
+    /// A supplied value failed validation (e.g. malformed URI or address).
+    InvalidValue = 5,
 }
 
 impl StorageError {
@@ -51,5 +53,10 @@ impl StorageError {
     /// Convenience constructor for [`StorageError::DuplicateRecord`].
     pub const fn duplicate_record() -> Self {
         Self::DuplicateRecord
+    }
+
+    /// Convenience constructor for [`StorageError::InvalidValue`].
+    pub const fn invalid_value() -> Self {
+        Self::InvalidValue
     }
 }
