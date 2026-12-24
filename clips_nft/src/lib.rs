@@ -895,6 +895,9 @@ pub use royalty_percentage_validator::{validate_royalty_percentage, RoyaltyPerce
 pub mod royalty_info_struct;
 pub use royalty_info_struct::{new_royalty_info, validate_royalty_info};
 pub mod royalty_history;
+pub use royalty_history::{
+    get_payment_history, get_royalty_history, record_payment, record_royalty_payment,
+};
 pub mod royalty_recipient;
 pub mod royalty_recipient_index;
 pub mod royalty_recipient_storage;
@@ -2397,6 +2400,40 @@ impl ClipsNftContract {
     /// Return the royalty payment history recorded for a token (issue #833).
     pub fn get_royalty_history(env: Env, token_id: TokenId) -> soroban_sdk::Vec<RoyaltyPayment> {
         royalty_history::get_royalty_history(&env, token_id)
+    }
+
+    /// Return the royalty payment history recorded for a recipient (issue #1542).
+    pub fn get_royalty_payment_history(
+        env: Env,
+        recipient: Address,
+    ) -> soroban_sdk::Vec<RoyaltyPayment> {
+        royalty_history::get_payment_history(&env, &recipient)
+    }
+
+    /// Return a paginated slice of the royalty payment history for a recipient
+    /// (issue #1542).
+    ///
+    /// `offset` is the number of most-recent payments to skip and `limit` is
+    /// the maximum number of payments to return.
+    pub fn get_royalty_payment_history_paginated(
+        env: Env,
+        recipient: Address,
+        offset: u32,
+        limit: u32,
+    ) -> soroban_sdk::Vec<RoyaltyPayment> {
+        let history = royalty_history::get_payment_history(&env, &recipient);
+        let total = history.len();
+        let mut page = soroban_sdk::Vec::new(&env);
+        if offset >= total || limit == 0 {
+            return page;
+        }
+        let end = core::cmp::min(total, offset.saturating_add(limit));
+        for i in offset..end {
+            if let Some(payment) = history.get(i) {
+                page.push_back(payment);
+            }
+        }
+        page
     }
 
     // ── Royalty lifecycle control (issues #794, #795) ──────────────────────

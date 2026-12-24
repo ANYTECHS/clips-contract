@@ -117,6 +117,10 @@ pub enum StorageKey {
     FrozenToken(u32),
     /// Historical logs of royalty payments for a token.
     RoyaltyHistory(u32),
+    /// Historical logs of royalty payments received by a recipient address.
+    RoyaltyPaymentHistory(Address),
+    /// Global counter for royalty payments recorded.
+    RoyaltyPaymentCounter,
     /// Direct address of the royalty recipient.
     RoyaltyRecipient(u32),
     /// Dedicated royalty recipient address record (prefix: `KEY_PREFIX_ROYALTY`).
@@ -181,6 +185,8 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         StorageKey::Royalty(_)
         | StorageKey::NftRoyalty(_)
         | StorageKey::RoyaltyHistory(_)
+        | StorageKey::RoyaltyPaymentHistory(_)
+        | StorageKey::RoyaltyPaymentCounter
         | StorageKey::RoyaltyRecipient(_)
         | StorageKey::RoyaltyRecipientAddress(_)
         | StorageKey::RoyaltyPercentage(_) => Some(KEY_PREFIX_ROYALTY),
