@@ -1,4 +1,7 @@
 pub use crate::error_infrastructure::ConfigurationError;
+pub use crate::error_infrastructure::{
+    InvalidAddress, InvalidFee, InvalidLimit, InvalidURI, UnauthorizedConfigurationUpdate,
+};
 pub use crate::types::Error;
 pub use crate::error_infrastructure::RoyaltyValidationError;
 pub use crate::error_catalog::UnauthorizedConfigurationUpdateError;

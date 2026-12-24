@@ -6,6 +6,7 @@
 use soroban_sdk::{contracttype, Address, Env};
 
 use crate::config_updated_event;
+use crate::config_validator;
 use crate::types::{ConfigField, DataKey, Error};
 
 pub use crate::storage_constants::{
@@ -38,10 +39,13 @@ pub struct Config {
 
 /// Persist a [`Config`] snapshot to instance storage, emitting events for changed fields.
 ///
+/// Delegates to [`ConfigService::update_config`].
+///
 /// # Errors
-/// Returns [`Error::InvalidBasisPoints`] when fee or royalty limits are exceeded,
-/// or [`Error::InvalidConfig`] when batch/collection size limits are violated.
+/// Returns [`Error::UnauthorizedConfigurationUpdate`] when the updater is not
+/// authorized, or the appropriate configuration error when validation fails.
 pub fn set_config(env: &Env, config: Config, updater: Address) -> Result<(), Error> {
+    ConfigService::update_config(env, config, updater)
     crate::config_guard::require_config_admin(env, &updater)?;
 
     crate::config_validator::validate_config(env, &config)?;
@@ -140,22 +144,112 @@ pub fn set_config(env: &Env, config: Config, updater: Address) -> Result<(), Err
 
 /// Return the stored [`Config`], or `None` if the contract is not yet initialized.
 pub fn get_config(env: &Env) -> Option<Config> {
-    env.storage().instance().get(&DataKey::Config)
+    ConfigService::read_config(env)
 }
 
 /// Reusable service for reading, validating, updating config and emitting events.
 pub struct ConfigService;
 
 impl ConfigService {
+    /// Read the stored [`Config`], or `None` if the contract is not yet initialized.
     pub fn read_config(env: &Env) -> Option<Config> {
-        get_config(env)
+        env.storage().instance().get(&DataKey::Config)
     }
 
+    /// Validate a candidate [`Config`] snapshot.
+    pub fn validate(config: &Config) -> Result<(), Error> {
+        config_validator::validate_config(config)
+    }
+
+    /// Alias for [`ConfigService::validate`].
     pub fn validate_update(config: &Config) -> Result<(), Error> {
+        Self::validate(config)
         crate::config_validator::validate_config_fields(config)
     }
 
+    /// Authorize, validate, persist and emit events for a configuration update.
+    ///
+    /// Events are only emitted after the new configuration has been persisted.
     pub fn update_config(env: &Env, config: Config, updater: Address) -> Result<(), Error> {
+        crate::config_guard::require_config_admin(env, &updater)
+            .map_err(|_| Error::UnauthorizedConfigurationUpdate)?;
+
+        Self::validate(&config)?;
+
+        let old = Self::read_config(env);
+
+        env.storage().instance().set(&DataKey::Config, &config);
+
+        // Publish only after persistence, so observers can rely on storage matching
+        // the values reported by the event.
+        if let Some(ref old) = old {
+            let timestamp = env.ledger().timestamp();
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::PlatformFee,
+                old.platform_fee_bps as u64,
+                config.platform_fee_bps as u64,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::DefaultRoyalty,
+                old.default_royalty_bps as u64,
+                config.default_royalty_bps as u64,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::BatchMintSize,
+                old.max_batch_mint_size as u64,
+                config.max_batch_mint_size as u64,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::BatchTransferSize,
+                old.max_batch_transfer_size as u64,
+                config.max_batch_transfer_size as u64,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::MaxCollectionSize,
+                old.max_collection_size as u64,
+                config.max_collection_size as u64,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::ContractVersion,
+                old.version as u64,
+                config.version as u64,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_boolean_change(
+                env,
+                ConfigField::Paused,
+                old.paused,
+                config.paused,
+                &updater,
+                timestamp,
+            );
+            config_updated_event::emit_address_change(
+                env,
+                ConfigField::Admin,
+                &old.owner,
+                &config.owner,
+                &updater,
+                timestamp,
+            );
+        }
+        Ok(())
         crate::config_guard::require_config_admin(env, &updater)?;
         Self::validate_update(&config)?;
         set_config(env, config, updater)

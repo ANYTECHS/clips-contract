@@ -366,6 +366,31 @@ mod tests {
     }
 
     #[test]
+    fn required_issue_1522_variants_are_distinct() {
+        let required = [
+            ConfigurationError::InvalidFee,
+            ConfigurationError::InvalidAddress,
+            ConfigurationError::InvalidURI,
+            ConfigurationError::InvalidLimit,
+            ConfigurationError::UnauthorizedConfigurationUpdate,
+        ];
+
+        let mut codes: Vec<u32> = required.iter().map(|e| e.code()).collect();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), required.len());
+
+        let mut names: Vec<&str> = required.iter().map(|e| e.name()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), required.len());
+
+        for error in required {
+            assert_eq!(ConfigurationError::from_code(error.code()), Some(error));
+        }
+    }
+
+    #[test]
     fn converts_to_contract_error() {
         assert_eq!(
             crate::types::Error::from(ConfigurationError::InvalidFee),

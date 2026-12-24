@@ -148,6 +148,20 @@ pub fn emit_bool_change(
     true
 }
 
+/// Emit a `"cfg_updt"` event for a boolean setting, skipping unchanged values.
+///
+/// Returns `true` when an event was emitted.
+pub fn emit_boolean_change(
+    env: &Env,
+    field: ConfigField,
+    previous: bool,
+    new: bool,
+    admin: &Address,
+    timestamp: u64,
+) -> bool {
+    emit_bool_change(env, field, previous, new, admin, timestamp)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

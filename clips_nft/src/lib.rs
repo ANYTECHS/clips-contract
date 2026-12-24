@@ -695,8 +695,16 @@ pub use nft_state_guard::{
 // ─── Configuration ────────────────────────────────────────────────────────────
 pub mod config;
 pub use config::{ConfigService, MAX_BATCH_MINT_SIZE, MAX_COLLECTION_SIZE};
+pub mod config_service;
+pub use config_service::ConfigService as ConfigurationService;
 pub mod config_guard;
 pub mod config_validator;
+// Configuration error types (issue #1522): invalid fee, address, URI, limit,
+// and unauthorized configuration update.
+pub use error_infrastructure::configuration::{
+    InvalidAddress as ConfigInvalidAddress, InvalidFee, InvalidLimit, InvalidURI,
+    UnauthorizedConfigurationUpdate,
+};
 pub mod init_guard;
 pub mod initialization_validator;
 pub use initialization_validator::{
