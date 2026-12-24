@@ -1,6 +1,7 @@
 pub use crate::error_infrastructure::ConfigurationError;
 pub use crate::types::Error;
 pub use crate::error_infrastructure::RoyaltyValidationError;
+pub use crate::error_catalog::UnauthorizedConfigurationUpdateError;
 
 pub use crate::error_infrastructure::InitializationError;
 pub use crate::error_catalog::{ErrorCategory, UnauthorizedOwnerError};
