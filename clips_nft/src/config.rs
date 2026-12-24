@@ -54,78 +54,86 @@ pub fn set_config(env: &Env, config: Config, updater: Address) -> Result<(), Err
     // the values reported by the event.
     if let Some(ref old) = old {
         let timestamp = env.ledger().timestamp();
-        config_updated_event::emit_numeric_change(
-            env,
-            ConfigField::PlatformFee,
-            old.platform_fee_bps as u64,
-            config.platform_fee_bps as u64,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_numeric_change(
-            env,
-            ConfigField::DefaultRoyalty,
-            old.default_royalty_bps as u64,
-            config.default_royalty_bps as u64,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_numeric_change(
-            env,
-            ConfigField::BatchMintSize,
-            old.max_batch_mint_size as u64,
-            config.max_batch_mint_size as u64,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_numeric_change(
-            env,
-            ConfigField::BatchTransferSize,
-            old.max_batch_transfer_size as u64,
-            config.max_batch_transfer_size as u64,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_numeric_change(
-            env,
-            ConfigField::MaxCollectionSize,
-            old.max_collection_size as u64,
-            config.max_collection_size as u64,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_numeric_change(
-            env,
-            ConfigField::ContractVersion,
-            old.version as u64,
-            config.version as u64,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_boolean_change(
-            env,
-            ConfigField::Paused,
-            old.paused,
-            config.paused,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_address_change(
-            env,
-            ConfigField::Admin,
-            &old.owner,
-            &config.owner,
-            &updater,
-            timestamp,
-        );
-        config_updated_event::emit_bool_change(
-            env,
-            ConfigField::Paused,
-            old.paused,
-            config.paused,
-            &updater,
-            timestamp,
-        );
+        if old.platform_fee_bps != config.platform_fee_bps {
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::PlatformFee,
+                old.platform_fee_bps as u64,
+                config.platform_fee_bps as u64,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.default_royalty_bps != config.default_royalty_bps {
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::DefaultRoyalty,
+                old.default_royalty_bps as u64,
+                config.default_royalty_bps as u64,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.max_batch_mint_size != config.max_batch_mint_size {
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::BatchMintSize,
+                old.max_batch_mint_size as u64,
+                config.max_batch_mint_size as u64,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.max_batch_transfer_size != config.max_batch_transfer_size {
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::BatchTransferSize,
+                old.max_batch_transfer_size as u64,
+                config.max_batch_transfer_size as u64,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.max_collection_size != config.max_collection_size {
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::MaxCollectionSize,
+                old.max_collection_size as u64,
+                config.max_collection_size as u64,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.version != config.version {
+            config_updated_event::emit_numeric_change(
+                env,
+                ConfigField::ContractVersion,
+                old.version as u64,
+                config.version as u64,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.paused != config.paused {
+            config_updated_event::emit_boolean_change(
+                env,
+                ConfigField::Paused,
+                old.paused,
+                config.paused,
+                &updater,
+                timestamp,
+            );
+        }
+        if old.owner != config.owner {
+            config_updated_event::emit_address_change(
+                env,
+                ConfigField::Admin,
+                &old.owner,
+                &config.owner,
+                &updater,
+                timestamp,
+            );
+        }
     }
     Ok(())
 }
@@ -148,6 +156,8 @@ impl ConfigService {
     }
 
     pub fn update_config(env: &Env, config: Config, updater: Address) -> Result<(), Error> {
+        crate::config_guard::require_config_admin(env, &updater)?;
+        Self::validate_update(&config)?;
         set_config(env, config, updater)
     }
 }

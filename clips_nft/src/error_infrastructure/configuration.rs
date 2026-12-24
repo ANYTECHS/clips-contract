@@ -134,6 +134,26 @@ impl ConfigurationError {
         ConfigurationError::InvalidConfigurationValue
     }
 
+    /// Construct the standardized error for an invalid address.
+    pub const fn invalid_address() -> Self {
+        ConfigurationError::InvalidAddress
+    }
+
+    /// Construct the standardized error for an invalid URI.
+    pub const fn invalid_uri() -> Self {
+        ConfigurationError::InvalidURI
+    }
+
+    /// Construct the standardized error for an invalid limit.
+    pub const fn invalid_limit() -> Self {
+        ConfigurationError::InvalidLimit
+    }
+
+    /// Construct the standardized error for an unauthorized configuration update.
+    pub const fn unauthorized_configuration_update() -> Self {
+        ConfigurationError::UnauthorizedConfigurationUpdate
+    }
+
     /// Convert into the top-level contract [`crate::types::Error`].
     pub const fn to_error(self) -> crate::types::Error {
         match self {
@@ -326,6 +346,22 @@ mod tests {
         assert_eq!(
             ConfigurationError::invalid_configuration_value(),
             ConfigurationError::InvalidConfigurationValue
+        );
+        assert_eq!(
+            ConfigurationError::invalid_address(),
+            ConfigurationError::InvalidAddress
+        );
+        assert_eq!(
+            ConfigurationError::invalid_uri(),
+            ConfigurationError::InvalidURI
+        );
+        assert_eq!(
+            ConfigurationError::invalid_limit(),
+            ConfigurationError::InvalidLimit
+        );
+        assert_eq!(
+            ConfigurationError::unauthorized_configuration_update(),
+            ConfigurationError::UnauthorizedConfigurationUpdate
         );
     }
 

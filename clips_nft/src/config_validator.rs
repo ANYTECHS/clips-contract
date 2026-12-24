@@ -86,6 +86,22 @@ pub fn validate_batch_mint_size(size: u32) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(test)]
+mod batch_mint_size_tests {
+    use super::*;
+
+    #[test]
+    fn validate_batch_mint_size_checks_bounds() {
+        assert!(validate_batch_mint_size(1).is_ok());
+        assert!(validate_batch_mint_size(MAX_BATCH_MINT_SIZE_LIMIT).is_ok());
+        assert_eq!(validate_batch_mint_size(0), Err(Error::InvalidLimit));
+        assert_eq!(
+            validate_batch_mint_size(MAX_BATCH_MINT_SIZE_LIMIT + 1),
+            Err(Error::InvalidLimit)
+        );
+    }
+}
+
 /// Validate a batch transfer size limit.
 ///
 /// Must be in range `[1, MAX_BATCH_TRANSFER_SIZE_LIMIT]`.
