@@ -24,11 +24,19 @@ pub use blacklist::{add_wallet, is_blacklisted, remove_wallet};
 pub use collection::{get_collection_info, set_collection_info, CollectionInfo};
 pub use config::{get_config, set_config, Config, CONTRACT_VERSION};
 pub use default_royalty::{
-    get_default_royalty_bps, set_default_royalty_bps, DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS,
+    get_default_royalty_bps, has_default_royalty_bps, set_default_royalty_bps,
+    validate_default_royalty_bps, DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS,
+};
+pub use marketplace_fee::{
+    get_marketplace_fee, has_marketplace_fee, set_marketplace_fee, validate_marketplace_fee,
+    DEFAULT_MARKETPLACE_FEE_BPS, MAX_MARKETPLACE_FEE_BPS,
 };
 pub use operator_approval::{is_operator, remove_operator, save_operator};
 pub use pause_state::{get_pause_state, save_pause_state};
-pub use platform_fee::{get_platform_fee, set_platform_fee, MAX_PLATFORM_FEE_BPS};
+pub use platform_fee::{
+    get_platform_fee, has_platform_fee, set_platform_fee, validate_platform_fee,
+    DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS,
+};
 pub use config_guard::{
     guard_config_update, is_config_authorized, require_config_admin, require_config_owner,
 };
@@ -38,8 +46,15 @@ pub use config_validator::{
     validate_royalty_bps, validate_uri, MAX_COLLECTION_LIMIT,
 };
 pub use payment_currency::{add_currency, get_currencies, is_supported, remove_currency};
-pub use treasury_wallet::{get_treasury_wallet, set_treasury_wallet};
 pub use token_counter::{get_token_counter, increment_token_counter, reset_token_counter};
+// ─── Chain configuration: minting/burning fees, treasury & emergency admin ────
+pub use chain_config::minting_fee::{get_minting_fee, set_minting_fee};
+pub use chain_config::burning_fee::{get_burning_fee, set_burning_fee};
+pub use chain_config::treasury_wallet::{get_treasury_wallet, set_treasury_wallet};
+pub use chain_config::emergency_admin::{
+    clear_emergency_admin, get_emergency_admin, is_emergency_admin, set_emergency_admin,
+};
+pub use token_counter_storage::{increment_token_count, read_token_count, reset_token_count};
 pub use token_owner::{get_token_owner, set_token_owner};
 pub use types::{DataKey, Error, MintEvent, Royalty, RoyaltyInfo, TokenData, TokenId};
 
@@ -60,8 +75,9 @@ pub struct ClipCashNFT;
 #[contractimpl]
 impl ClipCashNFT {
     pub fn init(env: Env, admin: Address) -> Result<(), Error> {
-        crate::init_guard::require_not_initialized(&env)?;
+        crate::        init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&crate::types::DataKey::Admin, &admin);
+        crate::contract_owner_storage::set_contract_owner(&env, &admin);
         crate::storage::config::set_config(
             &env,
             &crate::types::Config {
@@ -84,6 +100,7 @@ impl ClipCashNFT {
             &env,
             &String::from_str(&env, crate::collection_info::DEFAULT_SYMBOL),
         );
+        Ok(())
     }
 
     pub fn get_collection_symbol(env: Env) -> String {
@@ -97,7 +114,21 @@ impl ClipCashNFT {
     /// Return the semantic version of the deployed contract.
     pub fn get_contract_version(env: Env) -> String {
         crate::contract_version::get_contract_version(&env)
-        Ok(())
+    }
+
+    /// Return the original ClipCash clip ID mapped to `token_id`.
+    pub fn get_clip_id(env: Env, token_id: TokenId) -> Result<u32, Error> {
+        crate::clip_id_storage::get_clip_id(&env, token_id)
+    }
+
+    /// Return the NFT token ID mapped to `clip_id`.
+    pub fn clip_id_to_token(env: Env, clip_id: u32) -> Result<TokenId, Error> {
+        crate::clip_id_storage::clip_id_to_token(&env, clip_id)
+    }
+
+    /// Return `true` when `clip_id` is already mapped to an NFT.
+    pub fn is_clip_mapped(env: Env, clip_id: u32) -> bool {
+        crate::clip_id_storage::is_clip_mapped(&env, clip_id)
     }
 
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
@@ -117,6 +148,72 @@ impl ClipCashNFT {
 
     pub fn get_config(env: Env) -> crate::types::Config {
         crate::storage::config::get_config(&env)
+    }
+
+    // ── Minting fee configuration (issue #1507) ──────────────────────────────
+
+    /// Return the configured minting fee in basis points.
+    pub fn get_minting_fee(env: Env) -> u32 {
+        crate::chain_config::minting_fee::get_minting_fee(&env)
+    }
+
+    /// Set the minting fee in basis points (admin only).
+    pub fn set_minting_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::minting_fee::set_minting_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Burning fee configuration (issue #1508) ──────────────────────────────
+
+    /// Return the configured burning fee in basis points.
+    pub fn get_burning_fee(env: Env) -> u32 {
+        crate::chain_config::burning_fee::get_burning_fee(&env)
+    }
+
+    /// Set the burning fee in basis points (admin only).
+    pub fn set_burning_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::burning_fee::set_burning_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Treasury wallet configuration (issue #1509) ──────────────────────────
+
+    /// Return the configured treasury wallet address, if any.
+    pub fn get_treasury_wallet(env: Env) -> Option<Address> {
+        crate::chain_config::treasury_wallet::get_treasury_wallet(&env)
+    }
+
+    /// Set the treasury wallet address (admin only).
+    pub fn set_treasury_wallet(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::treasury_wallet::set_treasury_wallet(&env, &admin, &wallet)
+    }
+
+    // ── Emergency admin wallet configuration (issue #1510) ───────────────────
+
+    /// Return the configured emergency admin wallet address, if any.
+    pub fn get_emergency_admin(env: Env) -> Option<Address> {
+        crate::chain_config::emergency_admin::get_emergency_admin(&env)
+    }
+
+    /// Set the emergency admin wallet address (admin only).
+    pub fn set_emergency_admin(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::set_emergency_admin(&env, &admin, &wallet)
+    }
+
+    /// Clear the emergency admin wallet address (admin only).
+    pub fn clear_emergency_admin(env: Env, admin: Address) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::clear_emergency_admin(&env, &admin)
+    }
+
+    /// Return whether `wallet` is the configured emergency admin.
+    pub fn is_emergency_admin(env: Env, wallet: Address) -> bool {
+        crate::chain_config::emergency_admin::is_emergency_admin(&env, &wallet)
     }
 
     pub fn set_config(
@@ -215,10 +312,15 @@ pub use error_infrastructure::InitializationError as InitError;
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
-pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
-pub use crate::metadata::{MetadataAttribute, MetadataAttributeDisplayType};
 pub use crate::metadata::{
-    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    AnimationMetadata,
+    Attribute,
+    ClipMetadata,
+    CollectionMetadata,
+    CreatorMetadata,
+    MetadataAttribute,
+    MetadataImage,
+    RoyaltyMetadata,
     TokenMetadata,
 };
 
@@ -343,14 +445,25 @@ pub use mint_service::{execute_batch_mint, execute_mint, execute_mint_with_media
 
 // ─── Storage modules ──────────────────────────────────────────────────────────
 pub mod administrator_storage;
+pub use administrator_storage::{
+    add_admin, check_admin, get_admins, remove_admin,
+};
 pub mod blacklisted_clip_storage;
 pub mod clip_id_storage;
+pub use clip_id_storage::{
+    clip_id_to_token, get_clip_id, is_clip_mapped, save_clip_id,
+};
 pub mod collection_supply;
+pub mod contract_owner_storage;
 pub mod creator_storage;
+pub use creator_storage::{get_creator as get_nft_creator, save_creator};
 pub mod event_counter_storage;
 pub mod media_uri_storage;
 pub mod metadata_manager;
 pub mod minted_clip_index;
+pub use minted_clip_index::{
+    add_minted_clip, check_minted_clip, is_clip_minted,
+};
 pub mod minter_role_storage;
 pub mod owner_storage;
 pub mod royalty_storage;
@@ -381,13 +494,13 @@ pub use storage_guard::{
 };
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
-pub mod metadata;
+
 pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
 
 // ─── Metadata types (issue #1568) ─────────────────────────────────────────────
 /// Base metadata module — manages all NFT metadata structures, helpers, and
 /// validation logic (issue #1568).
-pub mod metadata;
+
 pub use crate::metadata::{
     get_metadata, set_metadata, update_metadata, validate_metadata, Attribute, ClipMetadata,
     CreatorMetadata, MetadataImage, MetadataValidationError, TokenMetadata,
@@ -401,6 +514,9 @@ pub mod token_counter_storage;
 pub mod token_metadata_storage;
 pub mod token_storage;
 pub mod token_uri_storage;
+pub use token_uri_storage::{
+    get_token_uri, save_token_uri, validate_token_uri,
+};
 pub mod total_supply;
 pub mod verify_mint;
 pub mod wallet_token_index;
@@ -472,6 +588,18 @@ pub use reusable_errors::{
         ensure_recipient, ensure_valid_recipient, is_valid_recipient, InvalidRecipientError,
     },
     self_transfer::{ensure_no_self_transfer, is_self_transfer, SelfTransferNotAllowedError},
+};
+
+// ─── Reusable mint / royalty errors (issues #1464–#1466) ─────────────────────
+pub mod clip_already_minted_error;
+pub use clip_already_minted_error::{
+    ensure_clip_not_minted, require_clip_not_minted, ClipAlreadyMintedError,
+};
+pub mod invalid_royalty_error;
+pub use invalid_royalty_error::{ensure_valid_royalty, require_valid_royalty};
+pub mod unauthorized_mint_error;
+pub use unauthorized_mint_error::{
+    ensure_authorized_mint, require_authorized_mint, UnauthorizedMintError,
 };
 
 // ─── Royalty guards (issues #843, #847) ──────────────────────────────────────
@@ -667,8 +795,16 @@ pub use nft_state_guard::{
 // ─── Configuration ────────────────────────────────────────────────────────────
 pub mod config;
 pub use config::{ConfigService, MAX_BATCH_MINT_SIZE, MAX_COLLECTION_SIZE};
+pub mod config_service;
+pub use config_service::ConfigService as ConfigurationService;
 pub mod config_guard;
 pub mod config_validator;
+// Configuration error types (issue #1522): invalid fee, address, URI, limit,
+// and unauthorized configuration update.
+pub use error_infrastructure::configuration::{
+    InvalidAddress as ConfigInvalidAddress, InvalidFee, InvalidLimit, InvalidURI,
+    UnauthorizedConfigurationUpdate,
+};
 pub mod init_guard;
 pub mod initialization_validator;
 pub use initialization_validator::{
@@ -713,10 +849,14 @@ pub mod migration;
 pub use migration::{is_fully_migrated, migrate_to_current, run_migrations};
 pub mod net_seller_amount;
 pub use net_seller_amount::{calculate_net_seller_amount, NetSellerAmount};
+pub mod marketplace_fee;
 pub mod payment_currency;
 pub mod platform_fee;
 pub mod platform_recipient;
 pub mod platform_revenue;
+pub use platform_revenue::{
+    get_platform_revenue, save_platform_revenue, update_platform_revenue,
+};
 pub mod royalty_config;
 pub use royalty_config::RoyaltyConfig;
 /// Standardized invalid-royalty errors (issue #1401).
@@ -737,14 +877,23 @@ pub use royalty_recipient_validation::{
 pub mod maximum_royalty;
 pub use maximum_royalty::{
     allowed_royalty_bps, get_max_royalty_bps, has_max_royalty_bps, set_max_royalty_bps,
-    validate_royalty_within_max,
+    validate_max_royalty_bps, validate_royalty_within_max,
 };
 pub mod nft_royalty_storage;
 pub use nft_royalty_storage::{
     get_nft_royalty_config, has_nft_royalty_config, set_nft_royalty_config,
 };
+/// Consolidated royalty storage — canonical save/update/retrieve API for
+/// per-NFT royalty records (issue #1540).
+pub mod royalty_storage;
+pub use royalty_storage::{
+    get_royalty, require_royalty, save_royalty, update_royalty, RoyaltyRecord,
+};
 pub mod royalty_percentage_validator;
 pub use royalty_percentage_validator::{validate_royalty_percentage, RoyaltyPercentageValidator};
+/// Reusable royalty recipient + percentage struct (issue #1462).
+pub mod royalty_info_struct;
+pub use royalty_info_struct::{new_royalty_info, validate_royalty_info};
 pub mod royalty_history;
 pub mod royalty_recipient;
 pub mod royalty_recipient_index;
@@ -931,6 +1080,7 @@ impl ClipsNftContract {
         initialization_validator::validate_initialization(&env, &params)?;
 
         env.storage().instance().set(&DataKey::Admin, &params.owner);
+        crate::contract_owner_storage::set_contract_owner(&env, &params.owner);
         env.storage().instance().set(&DataKey::NextTokenId, &0u32);
         env.storage().instance().set(
             &DataKey::NextBatchId,
@@ -977,10 +1127,93 @@ impl ClipsNftContract {
         crate::contract_version::get_contract_version(&env)
     }
 
+    // ── Clip ID storage (issue #1537) ────────────────────────────────────────
+
+    /// Return the original ClipCash clip ID mapped to `token_id`.
+    pub fn get_clip_id(env: Env, token_id: TokenId) -> Result<u32, Error> {
+        crate::clip_id_storage::get_clip_id(&env, token_id)
+    }
+
+    /// Return the NFT token ID mapped to `clip_id`.
+    pub fn clip_id_to_token(env: Env, clip_id: u32) -> Result<TokenId, Error> {
+        crate::clip_id_storage::clip_id_to_token(&env, clip_id)
+    }
+
+    /// Return `true` when `clip_id` is already mapped to an NFT.
+    pub fn is_clip_mapped(env: Env, clip_id: u32) -> bool {
+        crate::clip_id_storage::is_clip_mapped(&env, clip_id)
+    }
+
     // ── Global configuration (issue #975) ────────────────────────────────────
 
     pub fn get_config(env: Env) -> Option<crate::config::Config> {
         config::get_config(&env)
+    }
+
+    // ── Minting fee configuration (issue #1507) ──────────────────────────────
+
+    /// Return the configured minting fee in basis points.
+    pub fn get_minting_fee(env: Env) -> u32 {
+        crate::chain_config::minting_fee::get_minting_fee(&env)
+    }
+
+    /// Set the minting fee in basis points (admin only).
+    pub fn set_minting_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::minting_fee::set_minting_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Burning fee configuration (issue #1508) ──────────────────────────────
+
+    /// Return the configured burning fee in basis points.
+    pub fn get_burning_fee(env: Env) -> u32 {
+        crate::chain_config::burning_fee::get_burning_fee(&env)
+    }
+
+    /// Set the burning fee in basis points (admin only).
+    pub fn set_burning_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
+        crate::chain_config::burning_fee::set_burning_fee(&env, &admin, fee_bps)
+    }
+
+    // ── Treasury wallet configuration (issue #1509) ──────────────────────────
+
+    /// Return the configured treasury wallet address, if any.
+    pub fn get_treasury_wallet(env: Env) -> Option<Address> {
+        crate::chain_config::treasury_wallet::get_treasury_wallet(&env)
+    }
+
+    /// Set the treasury wallet address (admin only).
+    pub fn set_treasury_wallet(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::treasury_wallet::set_treasury_wallet(&env, &admin, &wallet)
+    }
+
+    // ── Emergency admin wallet configuration (issue #1510) ───────────────────
+
+    /// Return the configured emergency admin wallet address, if any.
+    pub fn get_emergency_admin(env: Env) -> Option<Address> {
+        crate::chain_config::emergency_admin::get_emergency_admin(&env)
+    }
+
+    /// Set the emergency admin wallet address (admin only).
+    pub fn set_emergency_admin(
+        env: Env,
+        admin: Address,
+        wallet: Address,
+    ) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::set_emergency_admin(&env, &admin, &wallet)
+    }
+
+    /// Clear the emergency admin wallet address (admin only).
+    pub fn clear_emergency_admin(env: Env, admin: Address) -> Result<(), Error> {
+        crate::chain_config::emergency_admin::clear_emergency_admin(&env, &admin)
+    }
+
+    /// Return whether `wallet` is the configured emergency admin.
+    pub fn is_emergency_admin(env: Env, wallet: Address) -> bool {
+        crate::chain_config::emergency_admin::is_emergency_admin(&env, &wallet)
     }
 
     pub fn set_config(
@@ -1027,7 +1260,14 @@ impl ClipsNftContract {
         default_royalty::get_default_royalty_bps(&env)
     }
 
-    /// Set the platform fee in basis points.
+    /// Set the platform fee in basis points collected during marketplace transactions.
+    ///
+    /// # Authorization
+    /// Caller must be the contract admin.
+    ///
+    /// # Validation
+    /// `fee_bps` must be in `0..=1_000` (0 %–10 %). Returns
+    /// [`Error::InvalidBasisPoints`] when the maximum platform fee is exceeded.
     ///
     /// Emits a `"cfg_updt"` event with the previous and new values when the
     /// configured fee changes.
@@ -1046,23 +1286,43 @@ impl ClipsNftContract {
         Ok(())
     }
 
-    /// Set the maximum royalty allowed for any token.
+    /// Return the current platform fee in basis points (defaults to `0`).
+    pub fn get_platform_fee(env: Env) -> u32 {
+        platform_fee::get_platform_fee(&env)
+    }
+
+    // ── Marketplace transaction fee configuration ────────────────────────────
+
+    /// Set the marketplace transaction fee in basis points, stored separately
+    /// from creator royalty fees and platform fees.
+    ///
+    /// # Authorization
+    /// Caller must be the contract admin.
+    ///
+    /// # Validation
+    /// `fee_bps` must be in `0..=1_000` (0 %–10 %). Returns
+    /// [`Error::InvalidBasisPoints`] when the maximum marketplace fee is exceeded.
     ///
     /// Emits a `"cfg_updt"` event with the previous and new values when the
-    /// configured maximum changes.
-    pub fn set_max_royalty_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
+    /// configured fee changes.
+    pub fn set_marketplace_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
         config_guard::require_config_admin(&env, &admin)?;
-        let previous = maximum_royalty::get_max_royalty_bps(&env);
-        maximum_royalty::set_max_royalty_bps(&env, bps)?;
+        let previous = marketplace_fee::get_marketplace_fee(&env);
+        marketplace_fee::set_marketplace_fee(&env, fee_bps)?;
         config_updated_event::emit_numeric_change(
             &env,
-            types::ConfigField::MaxRoyalty,
+            types::ConfigField::MarketplaceFee,
             previous as u64,
-            bps as u64,
+            fee_bps as u64,
             &admin,
             env.ledger().timestamp(),
         );
         Ok(())
+    }
+
+    /// Return the current marketplace transaction fee in basis points (defaults to `0`).
+    pub fn get_marketplace_fee(env: Env) -> u32 {
+        marketplace_fee::get_marketplace_fee(&env)
     }
 
     /// Set the maximum metadata size in bytes.
@@ -1102,9 +1362,22 @@ impl ClipsNftContract {
     ///
     /// # Storage
     /// Written to `DataKey::MaximumRoyaltyBps` in instance storage.
+    ///
+    /// Emits a `"cfg_updt"` event with the previous and new values when the
+    /// configured maximum changes.
     pub fn set_max_royalty_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
         config_guard::require_config_admin(&env, &admin)?;
-        maximum_royalty::set_max_royalty_bps(&env, bps)
+        let previous = maximum_royalty::get_max_royalty_bps(&env);
+        maximum_royalty::set_max_royalty_bps(&env, bps)?;
+        config_updated_event::emit_numeric_change(
+            &env,
+            types::ConfigField::MaxRoyalty,
+            previous as u64,
+            bps as u64,
+            &admin,
+            env.ledger().timestamp(),
+        );
+        Ok(())
     }
 
     /// Return the current contract-wide maximum royalty ceiling in basis points.
@@ -1430,6 +1703,11 @@ impl ClipsNftContract {
         // Royalty state guard: permanently frozen royalty configs are immutable.
         royalty_freeze::require_not_frozen(&env, token_id)?;
         royalty_validator::validate_royalty(&royalty)?;
+        let total_bps = royalty
+            .recipients
+            .iter()
+            .fold(0u32, |acc, r| acc.saturating_add(r.basis_points));
+        maximum_royalty::validate_royalty_within_max(&env, total_bps)?;
         crate::royalty_recipient_validator::validate_royalty_recipients(&env, &royalty)?;
         token_storage::require_token_exists(&env, token_id)?;
         token_storage::set_royalty(&env, token_id, &royalty);

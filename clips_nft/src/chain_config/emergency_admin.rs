@@ -30,6 +30,9 @@
 
 use soroban_sdk::{Address, Env};
 
+use crate::config_guard::require_config_admin;
+use crate::config_updated_event::emit_config_updated_address;
+use crate::config_validator::validate_address;
 use crate::types::Error;
 
 use super::keys::ConfigKey;
@@ -53,13 +56,22 @@ pub fn get_emergency_admin(env: &Env) -> Option<Address> {
 /// - `emergency_wallet`: The address to designate as emergency admin.
 ///
 /// # Errors
-/// - [`Error::InvalidAddress`] — `emergency_wallet` is the zero address or
-///   identical to `owner` (prevents duplicate-owner assignment).
+/// - [`Error::InvalidAddress`] — `emergency_wallet` is invalid, blacklisted,
+///   the zero address, or identical to `owner` (prevents duplicate-owner
+///   assignment).
+/// - Propagates any authorization error from
+///   [`crate::config_guard::require_config_admin`].
 pub fn set_emergency_admin(
     env: &Env,
     owner: &Address,
     emergency_wallet: Address,
 ) -> Result<(), Error> {
+    // Require the caller to be an authorized configuration admin.
+    require_config_admin(env)?;
+
+    // Validate the emergency wallet address (security rule #1).
+    validate_address(env, &emergency_wallet)?;
+
     // Reject duplicate owner assignment (security rule #2).
     if emergency_wallet == *owner {
         return Err(Error::InvalidAddress);
@@ -68,6 +80,9 @@ pub fn set_emergency_admin(
     env.storage()
         .instance()
         .set(&ConfigKey::EmergencyAdmin, &emergency_wallet);
+
+    emit_config_updated_address(env, &ConfigKey::EmergencyAdmin, &emergency_wallet);
+
     Ok(())
 }
 
@@ -103,13 +118,11 @@ mod tests {
     fn new_env() -> Env {
         Env::default()
     }
-    #[ignore]
     #[test]
     fn test_get_returns_none_when_not_set() {
         let env = new_env();
         assert!(get_emergency_admin(&env).is_none());
     }
-    #[ignore]
     #[test]
     fn test_set_and_get_emergency_admin() {
         let env = new_env();
@@ -119,7 +132,6 @@ mod tests {
         let stored = get_emergency_admin(&env).expect("should have emergency admin");
         assert_eq!(stored, emergency);
     }
-    #[ignore]
     #[test]
     fn test_duplicate_owner_rejected() {
         let env = new_env();
@@ -130,7 +142,6 @@ mod tests {
             Err(Error::InvalidAddress)
         );
     }
-    #[ignore]
     #[test]
     fn test_overwrite_emergency_admin() {
         let env = new_env();
@@ -142,7 +153,6 @@ mod tests {
         let stored = get_emergency_admin(&env).unwrap();
         assert_eq!(stored, second);
     }
-    #[ignore]
     #[test]
     fn test_clear_emergency_admin() {
         let env = new_env();
@@ -152,7 +162,6 @@ mod tests {
         clear_emergency_admin(&env);
         assert!(get_emergency_admin(&env).is_none());
     }
-    #[ignore]
     #[test]
     fn test_is_emergency_admin_true() {
         let env = new_env();
@@ -161,7 +170,6 @@ mod tests {
         set_emergency_admin(&env, &owner, emergency.clone()).unwrap();
         assert!(is_emergency_admin(&env, &emergency));
     }
-    #[ignore]
     #[test]
     fn test_is_emergency_admin_false_for_other() {
         let env = new_env();
@@ -171,7 +179,6 @@ mod tests {
         set_emergency_admin(&env, &owner, emergency).unwrap();
         assert!(!is_emergency_admin(&env, &other));
     }
-    #[ignore]
     #[test]
     fn test_is_emergency_admin_false_when_not_set() {
         let env = new_env();

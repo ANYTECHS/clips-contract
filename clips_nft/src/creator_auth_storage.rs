@@ -13,6 +13,12 @@
 //! Only one delegate per token is supported.  Writing a new delegate
 //! overwrites the previous one.  Revocation removes the key entirely.
 //!
+//! # Relationship to creator storage (issue #1539)
+//! Per-NFT creator records are stored under a distinct key
+//! (`DataKey::Creator(token_id)`) by the creator storage module.  This module
+//! only manages delegate authorizations and never reads or writes the canonical
+//! creator record, so the two storage namespaces cannot conflict.
+//!
 //! # Usage
 //!
 //! ```rust,ignore
@@ -258,6 +264,38 @@ mod tests {
             assert!(!has_authorized_account(env, 1));
             assert!(has_authorized_account(env, 2));
             assert_eq!(get_authorized_account(env, 2), Some(b));
+        });
+    }
+
+    // ── isolation from canonical creator storage ──────────────────────────────
+
+    #[test]
+    fn delegate_storage_does_not_touch_creator_record() {
+        with_contract(|env| {
+            let creator = Address::generate(env);
+            let delegate = Address::generate(env);
+
+            // Simulate the canonical per-NFT creator record written elsewhere.
+            env.storage()
+                .persistent()
+                .set(&DataKey::Creator(1), &creator);
+
+            set_authorized_account(env, 1, &delegate);
+
+            // The creator record must be untouched by delegate writes.
+            let stored_creator: Option<Address> = env
+                .storage()
+                .persistent()
+                .get(&DataKey::Creator(1));
+            assert_eq!(stored_creator, Some(creator.clone()));
+
+            // Revocation must also leave the creator record intact.
+            remove_authorized_account(env, 1);
+            let stored_creator: Option<Address> = env
+                .storage()
+                .persistent()
+                .get(&DataKey::Creator(1));
+            assert_eq!(stored_creator, Some(creator));
         });
     }
 }

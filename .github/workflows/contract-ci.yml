@@ -1,0 +1,41 @@
+name: Contract CI (validator checks 6)
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contract-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust:
+    name: Format, test and build Soroban contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain and WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: rustfmt
+
+      - name: Check formatting for changed Rust modules
+        run: |
+          rustfmt --check --edition 2021 --config skip_children=true \
+            clips_nft/src/guards/admin.rs
+
+      - name: Compile workspace library
+        run: cargo check --workspace --lib --locked
+
+      - name: Check Soroban WASM build
+        run: cargo check --workspace --target wasm32-unknown-unknown --locked

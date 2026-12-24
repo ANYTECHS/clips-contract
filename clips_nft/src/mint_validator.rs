@@ -65,8 +65,13 @@ pub fn validate_mint(
 
 /// Validate a single [`MintRequest`] (Owner, Clip ID, Metadata URI, Royalties).
 pub fn validate_mint_request(env: &Env, request: &MintRequest) -> Result<(), Error> {
-    // 1. Validate Owner (valid address format & blacklist check)
+    // 1. Validate owner and creator wallet addresses before any mint work.
     token_owner_storage::validate_owner(env, &request.owner)?;
+    let creator = request
+        .creator_address
+        .as_ref()
+        .unwrap_or(&request.creator);
+    crate::creator_address_validator::validate_creator_address(env, creator)?;
     if env
         .storage()
         .persistent()
@@ -371,5 +376,117 @@ mod tests {
             validate_batch_mint(&env, &batch),
             Err(Error::ClipAlreadyMinted)
         );
+    }
+}
+
+#[cfg(test)]
+mod issue_1472_tests {
+    use super::*;
+    use crate::mint_request::MintRequest;
+    use crate::types::RoyaltyRecipient;
+    use crate::AtomicMintContract;
+    use soroban_sdk::{testutils::Address as _, Address, Env};
+
+    fn with_contract<F: FnOnce(&Env)>(f: F) {
+        let env = Env::default();
+        env.mock_all_auths();
+        let contract_id = env.register(AtomicMintContract, ());
+        env.as_contract(&contract_id, || f(&env));
+    }
+
+    fn request(
+        env: &Env,
+        clip_id: u32,
+        owner: Address,
+        creator: Address,
+        metadata_uri: &str,
+    ) -> MintRequest {
+        MintRequest {
+            clip_id,
+            owner,
+            creator: creator.clone(),
+            metadata_uri: String::from_str(env, metadata_uri),
+            thumbnail_uri: None,
+            preview_video_uri: None,
+            royalty_info: Royalty {
+                recipients: soroban_sdk::vec![
+                    env,
+                    RoyaltyRecipient {
+                        recipient: creator,
+                        basis_points: 500,
+                    }
+                ],
+                asset_address: None,
+            },
+            creator_address: None,
+            creator_display_name: None,
+        }
+    }
+
+    #[test]
+    fn accepts_a_valid_mint_request() {
+        with_contract(|env| {
+            let owner = Address::generate(env);
+            let creator = Address::generate(env);
+            let req = request(env, 11, owner, creator, "ipfs://clip-metadata");
+            assert_eq!(validate_mint_request(env, &req), Ok(()));
+        });
+    }
+
+    #[test]
+    fn rejects_a_duplicate_clip_before_minting() {
+        with_contract(|env| {
+            crate::clip_id_storage::save_clip_id(env, 1, 22).unwrap();
+            let req = request(
+                env,
+                22,
+                Address::generate(env),
+                Address::generate(env),
+                "ipfs://clip-metadata",
+            );
+            assert_eq!(validate_mint_request(env, &req), Err(Error::ClipAlreadyMinted));
+        });
+    }
+
+    #[test]
+    fn rejects_invalid_metadata_uri() {
+        with_contract(|env| {
+            let req = request(
+                env,
+                33,
+                Address::generate(env),
+                Address::generate(env),
+                "ftp://unsupported",
+            );
+            assert_eq!(validate_mint_request(env, &req), Err(Error::InvalidURI));
+        });
+    }
+
+    #[test]
+    fn rejects_contract_address_as_creator() {
+        with_contract(|env| {
+            let req = request(
+                env,
+                44,
+                Address::generate(env),
+                env.current_contract_address(),
+                "ipfs://clip-metadata",
+            );
+            assert_eq!(validate_mint_request(env, &req), Err(Error::InvalidAddress));
+        });
+    }
+
+    #[test]
+    fn rejects_contract_address_as_owner() {
+        with_contract(|env| {
+            let req = request(
+                env,
+                55,
+                env.current_contract_address(),
+                Address::generate(env),
+                "ipfs://clip-metadata",
+            );
+            assert_eq!(validate_mint_request(env, &req), Err(Error::InvalidAddress));
+        });
     }
 }

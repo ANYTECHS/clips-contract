@@ -43,9 +43,13 @@ pub fn set_creator_with_name(
 }
 
 /// Save just the creator address for a token (no display name).
-/// Save the creator address with no display name.
 pub fn set_creator(env: &Env, token_id: TokenId, creator: &Address) {
     set_creator_with_name(env, token_id, creator, None);
+}
+
+/// Alias for [`set_creator`] — saves the creator wallet for a token.
+pub fn save_creator(env: &Env, token_id: TokenId, creator: &Address) {
+    set_creator(env, token_id, creator);
 }
 
 /// Read the full creator metadata for a token.
@@ -63,6 +67,11 @@ pub fn get_creator_metadata(env: &Env, token_id: TokenId) -> Result<CreatorMetad
 /// Returns `Err(Error::TokenNotFound)` if no creator has been recorded.
 pub fn get_creator(env: &Env, token_id: TokenId) -> Result<Address, Error> {
     get_creator_metadata(env, token_id).map(|m| m.creator_address)
+}
+
+/// Alias for [`get_creator`] — reads the creator wallet for a token.
+pub fn read_creator(env: &Env, token_id: TokenId) -> Result<Address, Error> {
+    get_creator(env, token_id)
 }
 
 /// Read the creator's display name for a token.
@@ -154,7 +163,6 @@ mod tests {
     }
 
     // ── set_creator / get_creator ─────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn set_and_get_creator_address() {
         with_contract(|env| {
@@ -163,16 +171,23 @@ mod tests {
             assert_eq!(get_creator(env, 1).unwrap(), creator);
         });
     }
-    #[ignore]
     #[test]
     fn get_creator_missing_returns_token_not_found() {
         with_contract(|env| {
             assert_eq!(get_creator(env, 999), Err(Error::TokenNotFound));
         });
     }
+    #[test]
+    fn save_and_read_creator_aliases() {
+        with_contract(|env| {
+            let creator = Address::generate(env);
+            save_creator(env, 7, &creator);
+            assert_eq!(read_creator(env, 7).unwrap(), creator);
+            assert_eq!(read_creator(env, 8), Err(Error::TokenNotFound));
+        });
+    }
 
     // ── set_creator_with_name ─────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn set_creator_with_display_name() {
         with_contract(|env| {
@@ -186,7 +201,6 @@ mod tests {
             assert!(!metadata.verified);
         });
     }
-    #[ignore]
     #[test]
     fn set_creator_with_none_display_name() {
         with_contract(|env| {
@@ -201,7 +215,6 @@ mod tests {
     }
 
     // ── set_creator_metadata / get_creator_metadata ───────────────────────────
-    #[ignore]
     #[test]
     fn set_and_get_full_creator_metadata() {
         with_contract(|env| {
@@ -221,7 +234,6 @@ mod tests {
             assert!(actual.verified);
         });
     }
-    #[ignore]
     #[test]
     fn get_creator_metadata_missing_returns_token_not_found() {
         with_contract(|env| {
@@ -230,7 +242,6 @@ mod tests {
     }
 
     // ── set_creator_display_name / get_creator_display_name ──────────────────
-    #[ignore]
     #[test]
     fn update_display_name_after_creation() {
         with_contract(|env| {
@@ -245,7 +256,6 @@ mod tests {
             assert!(!is_creator_verified(env, 1).unwrap());
         });
     }
-    #[ignore]
     #[test]
     fn clear_display_name_with_none() {
         with_contract(|env| {
@@ -257,7 +267,6 @@ mod tests {
             assert_eq!(get_creator_display_name(env, 1).unwrap(), None);
         });
     }
-    #[ignore]
     #[test]
     fn set_display_name_missing_token_errors() {
         with_contract(|env| {
@@ -265,7 +274,6 @@ mod tests {
             assert_eq!(result, Err(Error::TokenNotFound));
         });
     }
-    #[ignore]
     #[test]
     fn get_display_name_missing_token_errors() {
         with_contract(|env| {
@@ -274,7 +282,6 @@ mod tests {
     }
 
     // ── set_creator_verified / is_creator_verified ────────────────────────────
-    #[ignore]
     #[test]
     fn verify_creator() {
         with_contract(|env| {
@@ -290,7 +297,6 @@ mod tests {
             assert!(!is_creator_verified(env, 1).unwrap());
         });
     }
-    #[ignore]
     #[test]
     fn set_verified_missing_token_errors() {
         with_contract(|env| {
@@ -300,7 +306,6 @@ mod tests {
             );
         });
     }
-    #[ignore]
     #[test]
     fn is_verified_missing_token_errors() {
         with_contract(|env| {
@@ -309,7 +314,6 @@ mod tests {
     }
 
     // ── creator_metadata_exists ───────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn creator_metadata_exists_true_when_set() {
         with_contract(|env| {
@@ -318,7 +322,6 @@ mod tests {
             assert!(creator_metadata_exists(env, 1));
         });
     }
-    #[ignore]
     #[test]
     fn creator_metadata_exists_false_when_unset() {
         with_contract(|env| {
@@ -327,7 +330,6 @@ mod tests {
     }
 
     // ── remove_creator_metadata ───────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn remove_creator_metadata_clears_record() {
         with_contract(|env| {
@@ -342,7 +344,6 @@ mod tests {
     }
 
     // ── Per-token isolation ───────────────────────────────────────────────────
-    #[ignore]
     #[test]
     fn creator_metadata_isolated_per_token() {
         with_contract(|env| {

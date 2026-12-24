@@ -59,7 +59,6 @@ mod tests {
         let id = env.register(AtomicMintContract, ());
         env.as_contract(&id, || f(&env))
     }
-    #[ignore]
     #[test]
     fn add_then_query_returns_true() {
         with_contract(|env| {
@@ -68,7 +67,6 @@ mod tests {
             assert!(is_admin(env, &admin));
         });
     }
-    #[ignore]
     #[test]
     fn remove_then_query_returns_false() {
         with_contract(|env| {
@@ -78,7 +76,6 @@ mod tests {
             assert!(!is_admin(env, &admin));
         });
     }
-    #[ignore]
     #[test]
     fn query_before_add_returns_false() {
         with_contract(|env| {
@@ -86,7 +83,6 @@ mod tests {
             assert!(!is_admin(env, &admin));
         });
     }
-    #[ignore]
     #[test]
     fn add_same_admin_twice_is_idempotent() {
         with_contract(|env| {
@@ -96,7 +92,6 @@ mod tests {
             assert!(is_admin(env, &admin));
         });
     }
-    #[ignore]
     #[test]
     fn remove_non_existent_is_noop() {
         with_contract(|env| {
@@ -105,7 +100,6 @@ mod tests {
             assert!(!is_admin(env, &admin));
         });
     }
-    #[ignore]
     #[test]
     fn multiple_admins_stored_independently() {
         with_contract(|env| {
