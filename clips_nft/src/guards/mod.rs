@@ -89,7 +89,7 @@
 //!
 //! - [`Guard`] — a trait implemented by every guard, exposing a single
 //!   `check` entry point that returns a [`GuardResult`].
-//! - [`GuardFn`] — a lightweight adapter that turns any `Fn(&Env) -> GuardResult<()>`
+//! - [`GuardFn`] — a lightweight adapter that turns any `Fn(&Env) -> Result<(), crate::types::Error>`
 //!   closure into a [`Guard`], enabling ad-hoc guards without new modules.
 //! - [`require_all`] — run a sequence of guards, failing fast on the first
 //!   violation (short-circuit semantics).
@@ -127,7 +127,6 @@ pub mod token_ownership;
 pub mod transfer_authorization;
 pub mod transfer_recipient;
 
-pub use admin::{check_caller_is_admin, get_configured_admin, require_admin};
 pub use caller::{get_caller, is_valid_caller, require_valid_caller};
 pub use creator::{get_creator, is_creator, require_creator};
 pub use admin::{
@@ -170,7 +169,7 @@ pub use crate::guard_result::GuardResult;
 pub trait Guard {
     /// Evaluate the guard, returning `Ok(())` when satisfied or a
     /// [`crate::types::Error`] describing the violation.
-    fn check(&self, env: &soroban_sdk::Env) -> GuardResult<()>;
+    fn check(&self, env: &soroban_sdk::Env) -> Result<(), crate::types::Error>;
 }
 
 /// Adapter that turns a closure into a [`Guard`].
@@ -181,9 +180,9 @@ pub struct GuardFn<F>(pub F);
 
 impl<F> Guard for GuardFn<F>
 where
-    F: Fn(&soroban_sdk::Env) -> GuardResult<()>,
+    F: Fn(&soroban_sdk::Env) -> Result<(), crate::types::Error>,
 {
-    fn check(&self, env: &soroban_sdk::Env) -> GuardResult<()> {
+    fn check(&self, env: &soroban_sdk::Env) -> Result<(), crate::types::Error> {
         (self.0)(env)
     }
 }
@@ -193,7 +192,7 @@ where
 /// Guards are evaluated in order; as soon as one returns an error, evaluation
 /// stops and that error is returned. This preserves the short-circuit
 /// behaviour documented above.
-pub fn require_all(env: &soroban_sdk::Env, guards: &[&dyn Guard]) -> GuardResult<()> {
+pub fn require_all(env: &soroban_sdk::Env, guards: &[&dyn Guard]) -> Result<(), crate::types::Error> {
     for guard in guards {
         guard.check(env)?;
     }
@@ -203,7 +202,7 @@ pub fn require_all(env: &soroban_sdk::Env, guards: &[&dyn Guard]) -> GuardResult
 /// Succeed if at least one guard passes.
 ///
 /// Returns the error from the last guard evaluated when none succeed.
-pub fn require_any(env: &soroban_sdk::Env, guards: &[&dyn Guard]) -> GuardResult<()> {
+pub fn require_any(env: &soroban_sdk::Env, guards: &[&dyn Guard]) -> Result<(), crate::types::Error> {
     let mut last_error: Option<crate::types::Error> = None;
     for guard in guards {
         match guard.check(env) {
@@ -267,12 +266,12 @@ impl<'a> GuardContext<'a> {
 /// [`crate::types::Error`] otherwise. Guards must not mutate state.
 pub trait Guard {
     /// Evaluate the guard against the given context.
-    fn check(&self, ctx: &GuardContext) -> GuardResult<()>;
+    fn check(&self, ctx: &GuardContext) -> Result<(), crate::types::Error>;
 }
 
 /// Evaluate a sequence of guards in order, short-circuiting on the first
 /// failure. Supports reusable guard composition.
-pub fn check_all(guards: &[&dyn Guard], ctx: &GuardContext) -> GuardResult<()> {
+pub fn check_all(guards: &[&dyn Guard], ctx: &GuardContext) -> Result<(), crate::types::Error> {
     for guard in guards {
         guard.check(ctx)?;
     }
@@ -353,14 +352,14 @@ mod tests {
 
     struct AlwaysOk;
     impl Guard for AlwaysOk {
-        fn check(&self, _ctx: &GuardContext) -> GuardResult<()> {
+        fn check(&self, _ctx: &GuardContext) -> Result<(), crate::types::Error> {
             Ok(())
         }
     }
 
     struct AlwaysFail;
     impl Guard for AlwaysFail {
-        fn check(&self, _ctx: &GuardContext) -> GuardResult<()> {
+        fn check(&self, _ctx: &GuardContext) -> Result<(), crate::types::Error> {
             Err(crate::types::Error::Unauthorized)
         }
     }

@@ -33,14 +33,20 @@ pub enum StorageKey {
     SupportedCurrencies,
     /// Contract platform fee configuration.
     PlatformFee,
+    /// Marketplace transaction fee configuration (separate from royalty fees).
+    MarketplaceFee,
     /// Recipient address for platform fees.
     PlatformRecipient,
     /// Default royalty basis points (applied when no per-token override is set).
     DefaultRoyaltyBps,
+    /// Configurable maximum royalty basis points ceiling.
+    MaximumRoyaltyBps,
     /// Total platform revenue accumulated (in smallest unit).
     PlatformRevenue,
     /// Configurable maximum allowed size in bytes for a metadata URI.
     MaxMetadataSize,
+    /// Configurable maximum number of NFTs that can be minted in a single transaction.
+    MaxBatchMintSize,
     /// Global metadata schema version used for migrations.
     MetadataVersion,
     /// Total count of tokens minted across all time (independent counter).

@@ -145,8 +145,11 @@ mod tests {
                 crate::storage_constants::CONTRACT_SEMANTIC_VERSION,
             )
         );
+    }
+}
+
 #[cfg(test)]
-mod tests {
+mod version_record_tests {
     use super::*;
 
     fn with_contract(test: impl FnOnce(&Env)) {

@@ -163,3 +163,91 @@ fn test_config_guard_invalid_batch_sizes() {
         Err(Ok(Error::InvalidConfig))
     );
 }
+
+#[test]
+fn test_config_update_guard_owner_authorized() {
+    let ctx = setup();
+    let owner = ctx.client.get_config().unwrap().owner;
+
+    let mut updated = ctx.client.get_config().unwrap();
+    updated.version = 2;
+    updated.platform_fee_bps = 250;
+    updated.default_royalty_bps = 750;
+
+    assert_eq!(
+        ctx.client.try_set_config(&owner, &updated),
+        Ok(Ok(()))
+    );
+
+    let stored = ctx.client.get_config().unwrap();
+    assert_eq!(stored.version, 2);
+    assert_eq!(stored.platform_fee_bps, 250);
+    assert_eq!(stored.default_royalty_bps, 750);
+}
+
+#[test]
+fn test_config_update_guard_admin_authorized() {
+    let ctx = setup();
+    let admin = Address::generate(ctx.env);
+    ctx.client.add_admin(&ctx.admin, &admin);
+
+    let mut updated = ctx.client.get_config().unwrap();
+    updated.version = 3;
+    updated.platform_fee_bps = 300;
+
+    assert_eq!(
+        ctx.client.try_set_config(&admin, &updated),
+        Ok(Ok(()))
+    );
+
+    let stored = ctx.client.get_config().unwrap();
+    assert_eq!(stored.version, 3);
+    assert_eq!(stored.platform_fee_bps, 300);
+}
+
+#[test]
+fn test_config_update_guard_unauthorized_caller_rejected() {
+    let ctx = setup();
+    let intruder = Address::generate(ctx.env);
+
+    let mut attempted = ctx.client.get_config().unwrap();
+    attempted.version = 99;
+    attempted.platform_fee_bps = 900;
+
+    assert_eq!(
+        ctx.client.try_set_config(&intruder, &attempted),
+        Err(Ok(Error::UnauthorizedConfigurationUpdate))
+    );
+}
+
+#[test]
+fn test_config_update_guard_rejected_update_does_not_mutate() {
+    let ctx = setup();
+    let intruder = Address::generate(ctx.env);
+    let before = ctx.client.get_config().unwrap();
+
+    let mut attempted = before.clone();
+    attempted.owner = intruder.clone();
+    attempted.version = before.version + 1;
+    attempted.platform_fee_bps = 900;
+    attempted.default_royalty_bps = 1_000;
+    attempted.paused = !before.paused;
+    attempted.max_batch_mint_size = 10;
+    attempted.max_batch_transfer_size = 10;
+    attempted.max_collection_size = 500;
+
+    assert_eq!(
+        ctx.client.try_set_config(&intruder, &attempted),
+        Err(Ok(Error::UnauthorizedConfigurationUpdate))
+    );
+
+    let after = ctx.client.get_config().unwrap();
+    assert_eq!(after.owner, before.owner);
+    assert_eq!(after.version, before.version);
+    assert_eq!(after.platform_fee_bps, before.platform_fee_bps);
+    assert_eq!(after.default_royalty_bps, before.default_royalty_bps);
+    assert_eq!(after.paused, before.paused);
+    assert_eq!(after.max_batch_mint_size, before.max_batch_mint_size);
+    assert_eq!(after.max_batch_transfer_size, before.max_batch_transfer_size);
+    assert_eq!(after.max_collection_size, before.max_collection_size);
+}

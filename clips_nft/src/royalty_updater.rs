@@ -84,15 +84,17 @@ pub fn update_royalty_configuration(
     for recipient in new_royalty.recipients.iter() {
         validate_royalty_recipient_struct(env, &recipient)?;
     }
+    let total_bps = new_royalty
+        .recipients
+        .iter()
+        .fold(0u32, |acc, r| acc.saturating_add(r.basis_points));
+    // Enforce the administrator-defined maximum royalty ceiling.
+    crate::maximum_royalty::validate_royalty_within_max(env, total_bps)?;
     // Persist the full configuration and derived indexes.
     crate::token_storage::set_royalty(env, token_id, new_royalty);
     if let Some(first) = new_royalty.recipients.first() {
         set_royalty_recipient(env, token_id, &first.recipient);
     }
-    let total_bps = new_royalty
-        .recipients
-        .iter()
-        .fold(0u32, |acc, r| acc.saturating_add(r.basis_points));
     crate::royalty_percentage::set_royalty_percentage(env, token_id, total_bps)?;
     Ok(())
 }

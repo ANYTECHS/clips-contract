@@ -24,11 +24,19 @@ pub use blacklist::{add_wallet, is_blacklisted, remove_wallet};
 pub use collection::{get_collection_info, set_collection_info, CollectionInfo};
 pub use config::{get_config, set_config, Config, CONTRACT_VERSION};
 pub use default_royalty::{
-    get_default_royalty_bps, set_default_royalty_bps, DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS,
+    get_default_royalty_bps, has_default_royalty_bps, set_default_royalty_bps,
+    validate_default_royalty_bps, DEFAULT_ROYALTY_BPS, MAX_ROYALTY_BPS,
+};
+pub use marketplace_fee::{
+    get_marketplace_fee, has_marketplace_fee, set_marketplace_fee, validate_marketplace_fee,
+    DEFAULT_MARKETPLACE_FEE_BPS, MAX_MARKETPLACE_FEE_BPS,
 };
 pub use operator_approval::{is_operator, remove_operator, save_operator};
 pub use pause_state::{get_pause_state, save_pause_state};
-pub use platform_fee::{get_platform_fee, set_platform_fee, MAX_PLATFORM_FEE_BPS};
+pub use platform_fee::{
+    get_platform_fee, has_platform_fee, set_platform_fee, validate_platform_fee,
+    DEFAULT_PLATFORM_FEE_BPS, MAX_PLATFORM_FEE_BPS,
+};
 pub use config_guard::{
     guard_config_update, is_config_authorized, require_config_admin, require_config_owner,
 };
@@ -40,6 +48,7 @@ pub use config_validator::{
 pub use payment_currency::{add_currency, get_currencies, is_supported, remove_currency};
 pub use treasury_wallet::{get_treasury_wallet, set_treasury_wallet};
 pub use token_counter::{get_token_counter, increment_token_counter, reset_token_counter};
+pub use token_counter_storage::{increment_token_count, read_token_count, reset_token_count};
 pub use token_owner::{get_token_owner, set_token_owner};
 pub use types::{DataKey, Error, MintEvent, Royalty, RoyaltyInfo, TokenData, TokenId};
 
@@ -60,8 +69,9 @@ pub struct ClipCashNFT;
 #[contractimpl]
 impl ClipCashNFT {
     pub fn init(env: Env, admin: Address) -> Result<(), Error> {
-        crate::init_guard::require_not_initialized(&env)?;
+        crate::        init_guard::require_not_initialized(&env)?;
         env.storage().instance().set(&crate::types::DataKey::Admin, &admin);
+        crate::contract_owner_storage::set_contract_owner(&env, &admin);
         crate::storage::config::set_config(
             &env,
             &crate::types::Config {
@@ -84,6 +94,7 @@ impl ClipCashNFT {
             &env,
             &String::from_str(&env, crate::collection_info::DEFAULT_SYMBOL),
         );
+        Ok(())
     }
 
     pub fn get_collection_symbol(env: Env) -> String {
@@ -97,7 +108,6 @@ impl ClipCashNFT {
     /// Return the semantic version of the deployed contract.
     pub fn get_contract_version(env: Env) -> String {
         crate::contract_version::get_contract_version(&env)
-        Ok(())
     }
 
     /// Mint a new NFT to `params.owner` (delegates to the atomic-mint executor).
@@ -215,10 +225,15 @@ pub use error_infrastructure::InitializationError as InitError;
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
 pub mod metadata;
-pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
-pub use crate::metadata::{MetadataAttribute, MetadataAttributeDisplayType};
 pub use crate::metadata::{
-    Attribute, ClipMetadata, CollectionMetadata, CreatorMetadata, MetadataImage, RoyaltyMetadata,
+    AnimationMetadata,
+    Attribute,
+    ClipMetadata,
+    CollectionMetadata,
+    CreatorMetadata,
+    MetadataAttribute,
+    MetadataImage,
+    RoyaltyMetadata,
     TokenMetadata,
 };
 
@@ -346,6 +361,7 @@ pub mod administrator_storage;
 pub mod blacklisted_clip_storage;
 pub mod clip_id_storage;
 pub mod collection_supply;
+pub mod contract_owner_storage;
 pub mod creator_storage;
 pub mod event_counter_storage;
 pub mod media_uri_storage;
@@ -381,13 +397,13 @@ pub use storage_guard::{
 };
 
 // ─── Metadata types ───────────────────────────────────────────────────────────
-pub mod metadata;
+
 pub use crate::metadata::{Attribute, ClipMetadata, CreatorMetadata, MetadataImage, TokenMetadata};
 
 // ─── Metadata types (issue #1568) ─────────────────────────────────────────────
 /// Base metadata module — manages all NFT metadata structures, helpers, and
 /// validation logic (issue #1568).
-pub mod metadata;
+
 pub use crate::metadata::{
     get_metadata, set_metadata, update_metadata, validate_metadata, Attribute, ClipMetadata,
     CreatorMetadata, MetadataImage, MetadataValidationError, TokenMetadata,
@@ -472,6 +488,18 @@ pub use reusable_errors::{
         ensure_recipient, ensure_valid_recipient, is_valid_recipient, InvalidRecipientError,
     },
     self_transfer::{ensure_no_self_transfer, is_self_transfer, SelfTransferNotAllowedError},
+};
+
+// ─── Reusable mint / royalty errors (issues #1464–#1466) ─────────────────────
+pub mod clip_already_minted_error;
+pub use clip_already_minted_error::{
+    ensure_clip_not_minted, require_clip_not_minted, ClipAlreadyMintedError,
+};
+pub mod invalid_royalty_error;
+pub use invalid_royalty_error::{ensure_valid_royalty, require_valid_royalty};
+pub mod unauthorized_mint_error;
+pub use unauthorized_mint_error::{
+    ensure_authorized_mint, require_authorized_mint, UnauthorizedMintError,
 };
 
 // ─── Royalty guards (issues #843, #847) ──────────────────────────────────────
@@ -721,10 +749,14 @@ pub mod migration;
 pub use migration::{is_fully_migrated, migrate_to_current, run_migrations};
 pub mod net_seller_amount;
 pub use net_seller_amount::{calculate_net_seller_amount, NetSellerAmount};
+pub mod marketplace_fee;
 pub mod payment_currency;
 pub mod platform_fee;
 pub mod platform_recipient;
 pub mod platform_revenue;
+pub use platform_revenue::{
+    get_platform_revenue, save_platform_revenue, update_platform_revenue,
+};
 pub mod royalty_config;
 pub use royalty_config::RoyaltyConfig;
 /// Standardized invalid-royalty errors (issue #1401).
@@ -745,7 +777,7 @@ pub use royalty_recipient_validation::{
 pub mod maximum_royalty;
 pub use maximum_royalty::{
     allowed_royalty_bps, get_max_royalty_bps, has_max_royalty_bps, set_max_royalty_bps,
-    validate_royalty_within_max,
+    validate_max_royalty_bps, validate_royalty_within_max,
 };
 pub mod nft_royalty_storage;
 pub use nft_royalty_storage::{
@@ -753,6 +785,9 @@ pub use nft_royalty_storage::{
 };
 pub mod royalty_percentage_validator;
 pub use royalty_percentage_validator::{validate_royalty_percentage, RoyaltyPercentageValidator};
+/// Reusable royalty recipient + percentage struct (issue #1462).
+pub mod royalty_info_struct;
+pub use royalty_info_struct::{new_royalty_info, validate_royalty_info};
 pub mod royalty_history;
 pub mod royalty_recipient;
 pub mod royalty_recipient_index;
@@ -937,6 +972,7 @@ impl ClipsNftContract {
         initialization_validator::validate_initialization(&env, &params)?;
 
         env.storage().instance().set(&DataKey::Admin, &params.owner);
+        crate::contract_owner_storage::set_contract_owner(&env, &params.owner);
         env.storage().instance().set(&DataKey::NextTokenId, &0u32);
         env.storage().instance().set(
             &DataKey::NextBatchId,
@@ -1033,7 +1069,14 @@ impl ClipsNftContract {
         default_royalty::get_default_royalty_bps(&env)
     }
 
-    /// Set the platform fee in basis points.
+    /// Set the platform fee in basis points collected during marketplace transactions.
+    ///
+    /// # Authorization
+    /// Caller must be the contract admin.
+    ///
+    /// # Validation
+    /// `fee_bps` must be in `0..=1_000` (0 %–10 %). Returns
+    /// [`Error::InvalidBasisPoints`] when the maximum platform fee is exceeded.
     ///
     /// Emits a `"cfg_updt"` event with the previous and new values when the
     /// configured fee changes.
@@ -1052,23 +1095,43 @@ impl ClipsNftContract {
         Ok(())
     }
 
-    /// Set the maximum royalty allowed for any token.
+    /// Return the current platform fee in basis points (defaults to `0`).
+    pub fn get_platform_fee(env: Env) -> u32 {
+        platform_fee::get_platform_fee(&env)
+    }
+
+    // ── Marketplace transaction fee configuration ────────────────────────────
+
+    /// Set the marketplace transaction fee in basis points, stored separately
+    /// from creator royalty fees and platform fees.
+    ///
+    /// # Authorization
+    /// Caller must be the contract admin.
+    ///
+    /// # Validation
+    /// `fee_bps` must be in `0..=1_000` (0 %–10 %). Returns
+    /// [`Error::InvalidBasisPoints`] when the maximum marketplace fee is exceeded.
     ///
     /// Emits a `"cfg_updt"` event with the previous and new values when the
-    /// configured maximum changes.
-    pub fn set_max_royalty_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
+    /// configured fee changes.
+    pub fn set_marketplace_fee(env: Env, admin: Address, fee_bps: u32) -> Result<(), Error> {
         config_guard::require_config_admin(&env, &admin)?;
-        let previous = maximum_royalty::get_max_royalty_bps(&env);
-        maximum_royalty::set_max_royalty_bps(&env, bps)?;
+        let previous = marketplace_fee::get_marketplace_fee(&env);
+        marketplace_fee::set_marketplace_fee(&env, fee_bps)?;
         config_updated_event::emit_numeric_change(
             &env,
-            types::ConfigField::MaxRoyalty,
+            types::ConfigField::MarketplaceFee,
             previous as u64,
-            bps as u64,
+            fee_bps as u64,
             &admin,
             env.ledger().timestamp(),
         );
         Ok(())
+    }
+
+    /// Return the current marketplace transaction fee in basis points (defaults to `0`).
+    pub fn get_marketplace_fee(env: Env) -> u32 {
+        marketplace_fee::get_marketplace_fee(&env)
     }
 
     /// Set the maximum metadata size in bytes.
@@ -1108,9 +1171,22 @@ impl ClipsNftContract {
     ///
     /// # Storage
     /// Written to `DataKey::MaximumRoyaltyBps` in instance storage.
+    ///
+    /// Emits a `"cfg_updt"` event with the previous and new values when the
+    /// configured maximum changes.
     pub fn set_max_royalty_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
         config_guard::require_config_admin(&env, &admin)?;
-        maximum_royalty::set_max_royalty_bps(&env, bps)
+        let previous = maximum_royalty::get_max_royalty_bps(&env);
+        maximum_royalty::set_max_royalty_bps(&env, bps)?;
+        config_updated_event::emit_numeric_change(
+            &env,
+            types::ConfigField::MaxRoyalty,
+            previous as u64,
+            bps as u64,
+            &admin,
+            env.ledger().timestamp(),
+        );
+        Ok(())
     }
 
     /// Return the current contract-wide maximum royalty ceiling in basis points.
@@ -1436,6 +1512,11 @@ impl ClipsNftContract {
         // Royalty state guard: permanently frozen royalty configs are immutable.
         royalty_freeze::require_not_frozen(&env, token_id)?;
         royalty_validator::validate_royalty(&royalty)?;
+        let total_bps = royalty
+            .recipients
+            .iter()
+            .fold(0u32, |acc, r| acc.saturating_add(r.basis_points));
+        maximum_royalty::validate_royalty_within_max(&env, total_bps)?;
         crate::royalty_recipient_validator::validate_royalty_recipients(&env, &royalty)?;
         token_storage::require_token_exists(&env, token_id)?;
         token_storage::set_royalty(&env, token_id, &royalty);

@@ -74,6 +74,7 @@ pub fn initialize_nft_royalty(
     if total_bps > MAX_ROYALTY_BPS {
         return Err(Error::InvalidBasisPoints);
     }
+    crate::maximum_royalty::validate_royalty_within_max(env, total_bps)?;
 
     let royalty = Royalty {
         recipients: recipients.clone(),

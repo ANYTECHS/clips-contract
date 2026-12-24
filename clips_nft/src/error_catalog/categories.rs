@@ -168,6 +168,10 @@ pub const fn categorize_by_code(code: u32) -> Option<ErrorCategory> {
         // InsufficientPayment (#1399) and UnsupportedAsset (#1400).
         260 | 262 => Some(ErrorCategory::Payment),
         300..=302 => Some(ErrorCategory::Marketplace),
+        // ClipAlreadyMinted (#1464), InvalidRoyalty (#1465), UnauthorizedMint (#1466).
+        310 => Some(ErrorCategory::Validation),
+        311 => Some(ErrorCategory::Royalty),
+        312 => Some(ErrorCategory::Authorization),
         _ => None,
     }
 }

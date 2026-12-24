@@ -23,6 +23,9 @@ use crate::{
 /// Basis-point ceiling (100 %).
 const MAX_BPS: u32 = 10_000;
 
+/// Upper bound for the maximum batch mint size.
+const MAX_BATCH_MINT_SIZE: u32 = 1_000;
+
 /// Read the stored [`Config`].
 ///
 /// # Panics
@@ -50,12 +53,17 @@ pub fn set_config(env: &Env, config: &Config) {
 /// `platform_fee_bps` exceed 10 000, or when their combined sum would exceed
 /// 100 % (validated by
 /// [`transaction_deduction_validator::validate_total_deduction_bps`]).
+/// Returns [`Error::InvalidBatchSize`] when `max_batch_mint_size` is zero or
+/// exceeds [`MAX_BATCH_MINT_SIZE`].
 pub fn validate_config(config: &Config) -> Result<(), Error> {
     if config.max_royalty_bps > MAX_BPS {
         return Err(Error::InvalidBasisPoints);
     }
     if config.platform_fee_bps > MAX_BPS {
         return Err(Error::InvalidBasisPoints);
+    }
+    if config.max_batch_mint_size == 0 || config.max_batch_mint_size > MAX_BATCH_MINT_SIZE {
+        return Err(Error::InvalidBatchSize);
     }
     crate::transaction_deduction_validator::validate_total_deduction_bps(
         config.max_royalty_bps,
@@ -98,6 +106,7 @@ mod tests {
                 max_royalty_bps: 500,
                 mint_cooldown_secs: 10,
                 platform_fee_bps: 100,
+                max_batch_mint_size: 25,
             };
             set_config(env, &cfg);
             let got = get_config(env);
@@ -105,6 +114,7 @@ mod tests {
             assert_eq!(got.max_royalty_bps, 500);
             assert_eq!(got.mint_cooldown_secs, 10);
             assert_eq!(got.platform_fee_bps, 100);
+            assert_eq!(got.max_batch_mint_size, 25);
         });
     }
     #[ignore]
@@ -116,6 +126,7 @@ mod tests {
             max_royalty_bps: 1_000,
             mint_cooldown_secs: 0,
             platform_fee_bps: 2_000,
+            max_batch_mint_size: 100,
         };
         assert!(validate_config(&cfg).is_ok());
     }
@@ -128,6 +139,7 @@ mod tests {
             max_royalty_bps: 20_000,
             mint_cooldown_secs: 0,
             platform_fee_bps: 0,
+            max_batch_mint_size: 100,
         };
         assert_eq!(validate_config(&cfg), Err(Error::InvalidBasisPoints));
     }
@@ -140,7 +152,34 @@ mod tests {
             max_royalty_bps: 0,
             mint_cooldown_secs: 0,
             platform_fee_bps: 50_000,
+            max_batch_mint_size: 100,
         };
         assert_eq!(validate_config(&cfg), Err(Error::InvalidBasisPoints));
+    }
+    #[ignore]
+    #[test]
+    fn validate_config_rejects_zero_batch_size() {
+        let env = Env::default();
+        let cfg = Config {
+            admin: Address::generate(&env),
+            max_royalty_bps: 0,
+            mint_cooldown_secs: 0,
+            platform_fee_bps: 0,
+            max_batch_mint_size: 0,
+        };
+        assert_eq!(validate_config(&cfg), Err(Error::InvalidBatchSize));
+    }
+    #[ignore]
+    #[test]
+    fn validate_config_rejects_batch_size_above_max() {
+        let env = Env::default();
+        let cfg = Config {
+            admin: Address::generate(&env),
+            max_royalty_bps: 0,
+            mint_cooldown_secs: 0,
+            platform_fee_bps: 0,
+            max_batch_mint_size: MAX_BATCH_MINT_SIZE + 1,
+        };
+        assert_eq!(validate_config(&cfg), Err(Error::InvalidBatchSize));
     }
 }

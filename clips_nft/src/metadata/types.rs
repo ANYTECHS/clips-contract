@@ -55,7 +55,6 @@ pub struct MetadataAttribute {
 pub type Attribute = MetadataAttribute;
 
 impl MetadataAttribute {
-=======
     /// Creates a plain string `Attribute` with no `display_type`.
     ///
     /// Use this when the value should be rendered as a raw string by marketplaces
@@ -478,6 +477,8 @@ impl CreatorMetadata {
             Some(name) => !name.is_empty(),
             None => false,
         }
+    }
+
     /// Returns `true` if the creator has been verified by the platform.
     pub fn is_verified(&self) -> bool {
         self.verified
