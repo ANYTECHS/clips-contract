@@ -119,6 +119,8 @@ pub enum StorageKey {
     RoyaltyHistory(u32),
     /// Direct address of the royalty recipient.
     RoyaltyRecipient(u32),
+    /// Dedicated royalty recipient address record (prefix: `KEY_PREFIX_ROYALTY`).
+    RoyaltyRecipientAddress(u32),
     /// Metadata URI stored separately from the core token record.
     TokenUri(u32),
     /// Structured details about a clip (clip title, description, etc.).
@@ -180,6 +182,7 @@ pub fn key_prefix_for(key: &StorageKey) -> Option<&'static str> {
         | StorageKey::NftRoyalty(_)
         | StorageKey::RoyaltyHistory(_)
         | StorageKey::RoyaltyRecipient(_)
+        | StorageKey::RoyaltyRecipientAddress(_)
         | StorageKey::RoyaltyPercentage(_) => Some(KEY_PREFIX_ROYALTY),
         StorageKey::ClipIdMinted(_)
         | StorageKey::ClipIdToToken(_)

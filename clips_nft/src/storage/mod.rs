@@ -11,6 +11,7 @@
 //! | [`config`]        | #1153  | [`Config`] getter / setter / validator            |
 //! | [`owner`]         | #1154  | Contract owner address (save / read / update)     |
 //! | [`administrator`] | #1155  | Multi-admin set (add / remove / check)            |
+//! | [`royalty_recipient_storage`] | #1541 | Royalty recipient address (save / get / update) |
 //! | [`treasury_wallet`] | #1531 | Treasury wallet address (save / get / update)   |
 //! | [`administrator`] | #1530  | Multi-admin set (add / remove / check)            |
 //! | [`token_uri`]     | #1536  | NFT metadata URI (save / read / validate)         |
@@ -32,6 +33,7 @@ pub mod errors;
 pub mod keys;
 pub mod minted_clips;
 pub mod owner;
+pub mod royalty_recipient_storage;
 pub mod royalty;
 pub mod treasury_wallet;
 pub mod token_uri;
@@ -47,6 +49,8 @@ pub use owner::{get_owner, save_owner, update_owner};
 // Administrator helpers (issue #1530)
 pub use administrator::{add_admin, is_admin, remove_admin};
 
+// Royalty recipient helpers (issue #1541)
+pub use royalty_recipient_storage::{get_recipient, save_recipient, update_recipient};
 // Treasury wallet helpers (issue #1531)
 pub use treasury_wallet::{get_treasury_wallet, save_treasury_wallet, update_treasury_wallet};
 // Token URI helpers (issue #1536)

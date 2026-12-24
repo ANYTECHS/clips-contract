@@ -897,6 +897,8 @@ pub use royalty_info_struct::{new_royalty_info, validate_royalty_info};
 pub mod royalty_history;
 pub mod royalty_recipient;
 pub mod royalty_recipient_index;
+pub mod royalty_recipient_storage;
+pub use royalty_recipient_storage::{get_recipient, save_recipient, update_recipient};
 pub mod royalty_recipient_struct;
 pub use royalty_recipient_struct::{new_royalty_recipient, validate_royalty_recipient_struct};
 pub mod royalty_authorization;
