@@ -20,11 +20,12 @@
 //! // → Some("https://ipfs.io/ipfs/")
 //! ```
 
-use soroban_sdk::{Env, String};
+use soroban_sdk::{Address, Env, String};
 
 use crate::types::Error;
 
 use super::keys::ConfigKey;
+use super::require_admin;
 
 /// Default public IPFS gateway used when none has been configured.
 pub const DEFAULT_IPFS_GATEWAY: &str = "https://ipfs.io/ipfs/";
@@ -65,10 +66,14 @@ pub fn get_ipfs_gateway(env: &Env) -> Option<String> {
 
 /// Persist the IPFS gateway URL after validation.
 ///
+/// Only administrators may update the gateway.
+///
 /// # Errors
 /// Returns [`Error::InvalidURI`] if `url` is empty or does not start with
-/// `https://` or `http://`.
-pub fn set_ipfs_gateway(env: &Env, url: String) -> Result<(), Error> {
+/// `https://` or `http://`. Returns an authorization error if `admin` is not
+/// an administrator.
+pub fn set_ipfs_gateway(env: &Env, admin: Address, url: String) -> Result<(), Error> {
+    require_admin(env, &admin)?;
     validate_ipfs_gateway(&url)?;
     env.storage().instance().set(&ConfigKey::IpfsGateway, &url);
     Ok(())
@@ -99,57 +104,63 @@ mod tests {
     fn new_env() -> Env {
         Env::default()
     }
-    #[ignore]
+
+    fn setup_admin(env: &Env) -> Address {
+        let admin = Address::generate(env);
+        super::super::set_admin(env, &admin);
+        admin
+    }
+
     #[test]
     fn test_set_and_get_ipfs_gateway() {
         let env = new_env();
+        let admin = setup_admin(&env);
         let url = String::from_str(&env, "https://ipfs.io/ipfs/");
-        set_ipfs_gateway(&env, url.clone()).expect("should set gateway");
+        set_ipfs_gateway(&env, admin, url.clone()).expect("should set gateway");
         let stored = get_ipfs_gateway(&env).expect("should have gateway");
         assert_eq!(stored, url);
     }
-    #[ignore]
     #[test]
     fn test_set_http_gateway() {
         let env = new_env();
+        let admin = setup_admin(&env);
         let url = String::from_str(&env, "http://localhost:8080/ipfs/");
-        assert!(set_ipfs_gateway(&env, url).is_ok());
+        assert!(set_ipfs_gateway(&env, admin, url).is_ok());
     }
-    #[ignore]
     #[test]
     fn test_get_returns_none_when_not_set() {
         let env = new_env();
         assert!(get_ipfs_gateway(&env).is_none());
     }
-    #[ignore]
     #[test]
     fn test_empty_url_rejected() {
         let env = new_env();
+        let admin = setup_admin(&env);
         let url = String::from_str(&env, "");
-        assert_eq!(set_ipfs_gateway(&env, url), Err(Error::InvalidURI));
+        assert_eq!(set_ipfs_gateway(&env, admin, url), Err(Error::InvalidURI));
     }
-    #[ignore]
     #[test]
     fn test_ipfs_scheme_rejected() {
         let env = new_env();
+        let admin = setup_admin(&env);
         let url = String::from_str(&env, "ipfs://QmSomeHash");
-        assert_eq!(set_ipfs_gateway(&env, url), Err(Error::InvalidURI));
+        assert_eq!(set_ipfs_gateway(&env, admin, url), Err(Error::InvalidURI));
     }
-    #[ignore]
     #[test]
     fn test_arbitrary_string_rejected() {
         let env = new_env();
+        let admin = setup_admin(&env);
         let url = String::from_str(&env, "not-a-url");
-        assert_eq!(set_ipfs_gateway(&env, url), Err(Error::InvalidURI));
+        assert_eq!(set_ipfs_gateway(&env, admin, url), Err(Error::InvalidURI));
     }
-    #[ignore]
     #[test]
     fn test_overwrite_gateway() {
         let env = new_env();
+        let admin = setup_admin(&env);
         let first = String::from_str(&env, "https://cloudflare-ipfs.com/ipfs/");
         let second = String::from_str(&env, "https://gateway.pinata.cloud/ipfs/");
-        set_ipfs_gateway(&env, first).unwrap();
-        set_ipfs_gateway(&env, second.clone()).unwrap();
+        set_ipfs_gateway(&env, admin.clone(), first).unwrap();
+        set_ipfs_gateway(&env, admin, second.clone()).unwrap();
         let stored = get_ipfs_gateway(&env).unwrap();
         assert_eq!(stored, second);
     }

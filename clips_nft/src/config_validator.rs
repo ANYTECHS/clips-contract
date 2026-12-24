@@ -25,11 +25,11 @@ pub fn validate_fee(fee_bps: u32) -> Result<(), Error> {
 /// Validate a royalty percentage in basis points.
 ///
 /// Must be in range `[0, MAX_ROYALTY_BPS]` (0–100 %).
+///
+/// Delegates to the shared royalty percentage validator so that configuration
+/// updates and per-token royalty settings share identical bounds.
 pub fn validate_royalty_bps(bps: u32) -> Result<(), Error> {
-    if bps > MAX_ROYALTY_BPS {
-        return Err(Error::InvalidBasisPoints);
-    }
-    Ok(())
+    crate::royalty_percentage_validator::validate_royalty_percentage(bps)
 }
 
 /// Validate a configuration address.
@@ -37,9 +37,7 @@ pub fn validate_royalty_bps(bps: u32) -> Result<(), Error> {
 /// Rejects the contract's own address and any blacklisted address with
 /// [`Error::InvalidAddress`].
 pub fn validate_address(env: &Env, addr: &Address) -> Result<(), Error> {
-    if *addr == env.current_contract_address() {
-        return Err(Error::InvalidAddress);
-    }
+    crate::validation_helpers::validate_not_self_address(env, addr)?;
     if crate::blacklist::is_blacklisted(env, addr) {
         return Err(Error::InvalidAddress);
     }
@@ -61,8 +59,11 @@ pub fn validate_address_present(addr: &Option<Address>) -> Result<(), Error> {
 ///
 /// Rejects empty strings and unsupported schemes; must start with
 /// `https://`, `http://`, `ipfs://`, or `ar://`.
+///
+/// Delegates to the stricter metadata URI validator so that configuration
+/// updates and token metadata enforce the same rules.
 pub fn validate_uri(uri: &String) -> Result<(), Error> {
-    crate::chain_config::metadata_base_uri::validate_metadata_base_uri(uri)
+    crate::metadata_uri_validator::validate_metadata_uri(uri)
 }
 
 /// Validate a collection limit.
@@ -113,8 +114,10 @@ pub fn validate_batch_transfer_size(size: u32) -> Result<(), Error> {
 
 /// Validate a full Config struct before persisting.
 ///
-/// Checks platform fee, default royalty, owner address, batch mint size,
-/// batch transfer size, collection limit, combined deductions, and version.
+/// This is the single entry point that every configuration update path must
+/// call before writing a new [`crate::config::Config`]. It checks platform
+/// fee, default royalty, owner address, batch mint size, batch transfer size,
+/// collection limit, combined deductions, and version.
 pub fn validate_config(env: &Env, config: &crate::config::Config) -> Result<(), Error> {
     // Validate platform fee range
     validate_fee(config.platform_fee_bps)?;
@@ -146,6 +149,14 @@ pub fn validate_config(env: &Env, config: &crate::config::Config) -> Result<(), 
     }
 
     Ok(())
+}
+
+/// Validate a configuration update before it is persisted.
+///
+/// Convenience alias for [`validate_config`] used by configuration update
+/// entry points so that every update goes through the same validation.
+pub fn validate_config_update(env: &Env, config: &crate::config::Config) -> Result<(), Error> {
+    validate_config(env, config)
 }
 
 #[cfg(test)]
@@ -265,6 +276,33 @@ mod tests {
             let mut bad_owner = valid_config(owner);
             bad_owner.owner = env.current_contract_address();
             assert_eq!(validate_config(env, &bad_owner), Err(Error::InvalidAddress));
+        });
+    }
+
+    #[test]
+    fn validate_config_update_delegates_to_validate_config() {
+        with_contract(|env| {
+            let owner = Address::generate(env);
+            let cfg = valid_config(owner.clone());
+            assert!(validate_config_update(env, &cfg).is_ok());
+
+            let mut bad_royalty = valid_config(owner);
+            bad_royalty.default_royalty_bps = MAX_ROYALTY_BPS + 1;
+            assert_eq!(
+                validate_config_update(env, &bad_royalty),
+                Err(Error::InvalidBasisPoints)
+            );
+        });
+    }
+
+    #[test]
+    fn validate_config_rejects_combined_deduction_over_100_percent() {
+        with_contract(|env| {
+            let owner = Address::generate(env);
+            let mut cfg = valid_config(owner);
+            cfg.platform_fee_bps = MAX_PLATFORM_FEE_BPS;
+            cfg.default_royalty_bps = MAX_ROYALTY_BPS;
+            assert!(validate_config(env, &cfg).is_err());
         });
     }
 }
