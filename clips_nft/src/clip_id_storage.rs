@@ -13,8 +13,16 @@ use crate::types::{DataKey, Error, TokenId};
 
 /// Associate `clip_id` with `token_id` and record the reverse mapping.
 ///
-/// Returns `Err(ClipAlreadyMinted)` if `clip_id` is already mapped to another token.
+/// Returns `Err(ClipAlreadyMinted)` if `token_id` already has a clip ID, or if
+/// `clip_id` is already mapped to another token.
 pub fn save_clip_id(env: &Env, token_id: TokenId, clip_id: u32) -> Result<(), Error> {
+    if env
+        .storage()
+        .persistent()
+        .has(&DataKey::TokenClipId(token_id))
+    {
+        return Err(Error::ClipAlreadyMinted);
+    }
     if env
         .storage()
         .persistent()
@@ -56,6 +64,14 @@ pub fn get_clip_id(env: &Env, token_id: TokenId) -> Result<u32, Error> {
         .ok_or(Error::TokenNotFound)
 }
 
+/// Return the token ID associated with `clip_id`. Returns `Err(TokenNotFound)` if absent.
+pub fn clip_id_to_token(env: &Env, clip_id: u32) -> Result<TokenId, Error> {
+    env.storage()
+        .persistent()
+        .get(&DataKey::ClipIdMinted(clip_id))
+        .ok_or(Error::TokenNotFound)
+}
+
 /// Return `true` if `clip_id` has already been mapped to a token.
 pub fn is_clip_mapped(env: &Env, clip_id: u32) -> bool {
     env.storage()
@@ -86,11 +102,34 @@ mod tests {
         });
     }
     #[test]
+    fn reverse_lookup_returns_token() {
+        with_contract(|env| {
+            save_clip_id(env, 7, 77).unwrap();
+            assert_eq!(clip_id_to_token(env, 77).unwrap(), 7);
+        });
+    }
+    #[test]
+    fn reverse_lookup_missing_returns_token_not_found() {
+        with_contract(|env| {
+            assert_eq!(clip_id_to_token(env, 1234), Err(Error::TokenNotFound));
+        });
+    }
+    #[test]
     fn save_clip_id_duplicate_fails() {
         with_contract(|env| {
             save_clip_id(env, 1, 100).unwrap();
             let res = save_clip_id(env, 2, 100);
             assert_eq!(res, Err(Error::ClipAlreadyMinted));
+        });
+    }
+    #[test]
+    fn save_clip_id_duplicate_token_fails() {
+        with_contract(|env| {
+            save_clip_id(env, 1, 100).unwrap();
+            let res = save_clip_id(env, 1, 101);
+            assert_eq!(res, Err(Error::ClipAlreadyMinted));
+            assert_eq!(get_clip_id(env, 1).unwrap(), 100);
+            assert!(!is_clip_mapped(env, 101));
         });
     }
     #[test]

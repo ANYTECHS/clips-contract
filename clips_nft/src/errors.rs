@@ -185,3 +185,22 @@ impl MarketplaceError {
 pub use MarketplaceError::{
     ListingAlreadyExists, ListingExpired, ListingNotFound,
 };
+
+// Clip ID storage errors (#1537)
+//
+// Clip ID storage maps every NFT to its original ClipCash clip ID. Duplicate
+// mappings are rejected using the central `Error` enum (defined in
+// `crate::types`), which is the single source of truth for standardized
+// errors. The variant below is documented here for reference and is expected
+// to be present on `crate::types::Error`:
+//
+// - `Error::ClipAlreadyMinted`
+//     Returned by clip ID storage when a clip ID is already mapped to a token
+//     or when a token already has a clip ID mapped to it. This prevents
+//     duplicate clip ID mappings.
+//
+// Discriminant: `ClipAlreadyMinted = 266` (avoiding the 260–265 range used by
+// RoyaltyValidationError, MarketplaceError, and payment errors).
+
+/// Error type returned by clip ID storage operations.
+pub type ClipIdStorageError = Error;
