@@ -151,6 +151,129 @@ fn storage_serializer_handles_empty_and_invalid_input() {
 }
 
 #[test]
+fn storage_keys_are_unique() {
+    use soroban_sdk::Vec;
+
+    let env = Env::default();
+    let keys: Vec<StorageKey> = Vec::from_array(
+        &env,
+        [
+            StorageKey::NextTokenId,
+            StorageKey::Admin,
+            StorageKey::Config,
+            StorageKey::Owner,
+            StorageKey::TreasuryWallet,
+        ],
+    );
+
+    for i in 0..keys.len() {
+        for j in (i + 1)..keys.len() {
+            assert_ne!(keys.get(i).unwrap(), keys.get(j).unwrap());
+        }
+    }
+}
+
+#[test]
+fn config_storage_set_get_round_trip() {
+    use clips_nft::storage::config::{get_config, set_config, Config};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        let config = Config {
+            max_batch_size: 50,
+            max_metadata_size: 1024,
+            default_royalty_bps: 500,
+        };
+
+        set_config(&env, &config);
+        let stored = get_config(&env).unwrap();
+        assert_eq!(stored, config);
+
+        let updated = Config {
+            max_batch_size: 100,
+            max_metadata_size: 2048,
+            default_royalty_bps: 250,
+        };
+        set_config(&env, &updated);
+        assert_eq!(get_config(&env).unwrap(), updated);
+    });
+}
+
+#[test]
+fn config_storage_missing_returns_error() {
+    use clips_nft::storage::config::get_config;
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        assert!(get_config(&env).is_err());
+    });
+}
+
+#[test]
+fn owner_storage_save_read_update() {
+    use clips_nft::storage::owner::{get_owner, set_owner};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+    let owner = Address::generate(&env);
+    let new_owner = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        set_owner(&env, &owner);
+        assert_eq!(get_owner(&env).unwrap(), owner);
+
+        set_owner(&env, &new_owner);
+        assert_eq!(get_owner(&env).unwrap(), new_owner);
+    });
+}
+
+#[test]
+fn owner_storage_missing_returns_error() {
+    use clips_nft::storage::owner::get_owner;
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        assert!(get_owner(&env).is_err());
+    });
+}
+
+#[test]
+fn treasury_wallet_storage_save_retrieve_update() {
+    use clips_nft::storage::treasury::{get_treasury_wallet, set_treasury_wallet};
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+    let wallet = Address::generate(&env);
+    let new_wallet = Address::generate(&env);
+
+    env.as_contract(&contract_id, || {
+        set_treasury_wallet(&env, &wallet);
+        assert_eq!(get_treasury_wallet(&env).unwrap(), wallet);
+
+        set_treasury_wallet(&env, &new_wallet);
+        assert_eq!(get_treasury_wallet(&env).unwrap(), new_wallet);
+    });
+}
+
+#[test]
+fn treasury_wallet_storage_missing_returns_error() {
+    use clips_nft::storage::treasury::get_treasury_wallet;
+
+    let env = Env::default();
+    let contract_id = env.register_contract(None, AtomicMintContract);
+
+    env.as_contract(&contract_id, || {
+        assert!(get_treasury_wallet(&env).is_err());
+    });
+}
+
+#[test]
 fn instance_storage_handles_multiple_keys_independently() {
     let env = Env::default();
     let contract_id = env.register_contract(None, AtomicMintContract);

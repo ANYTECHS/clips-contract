@@ -186,4 +186,39 @@ mod tests {
         assert!(validate_optional_metadata_uri(&ok).is_ok());
         assert_eq!(validate_optional_metadata_uri(&bad), Err(Error::InvalidURI));
     }
+
+    #[test]
+    fn uri_with_control_character_fails() {
+        let env = Env::default();
+        let uri = String::from_bytes(&env, b"ipfs://Qm\x01abc");
+        assert_eq!(validate_metadata_uri(&uri), Err(Error::InvalidURI));
+        let uri = String::from_bytes(&env, b"ipfs://Qm\x7fabc");
+        assert_eq!(validate_metadata_uri(&uri), Err(Error::InvalidURI));
+    }
+
+    #[test]
+    fn unsupported_scheme_variants_fail() {
+        let env = Env::default();
+        for uri in [
+            "IPFS://QmXyZ123",
+            "ipfs:/QmXyZ123",
+            "ipfs:///QmXyZ123",
+            "https:/example.com",
+            "ar:abc123",
+            "file:///tmp/meta.json",
+        ] {
+            let uri = String::from_str(&env, uri);
+            assert_eq!(validate_metadata_uri(&uri), Err(Error::InvalidURI));
+        }
+    }
+
+    #[test]
+    fn optional_uri_rejects_over_max_length() {
+        let env = Env::default();
+        let uri = uri_of_len(&env, MAX_METADATA_URI_LEN + 1);
+        assert_eq!(
+            validate_optional_metadata_uri(&uri),
+            Err(Error::InvalidURI)
+        );
+    }
 }

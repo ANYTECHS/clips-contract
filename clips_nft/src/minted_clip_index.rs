@@ -4,6 +4,12 @@
 //!
 //! # Storage
 //! Key: `DataKey::ClipMinted(clip_id)` → bool (persistent)
+//!
+//! # Relationship with `clip_id_storage`
+//! The authoritative bidirectional token ↔ clip mapping lives in `clip_id_storage`
+//! (`DataKey::TokenClipId` and `DataKey::ClipIdMinted`). This index is a lightweight
+//! existence guard used to reject duplicate clip IDs; it must be kept consistent with
+//! `clip_id_storage::save_clip_id` so the index and the mapping cannot diverge.
 
 use soroban_sdk::Env;
 
@@ -31,6 +37,11 @@ pub fn clip_exists(env: &Env, clip_id: u32) -> bool {
     env.storage()
         .persistent()
         .has(&DataKey::ClipMinted(clip_id))
+}
+
+/// Alias for [`clip_exists`], expressing whether `clip_id` has been minted.
+pub fn is_minted(env: &Env, clip_id: u32) -> bool {
+    clip_exists(env, clip_id)
 }
 
 #[cfg(test)]
@@ -62,6 +73,43 @@ mod tests {
         with_contract(|env| {
             add_clip(env, 7).unwrap();
             assert_eq!(add_clip(env, 7), Err(Error::ClipAlreadyMinted));
+        });
+    }
+
+    #[test]
+    fn is_minted_matches_clip_exists() {
+        with_contract(|env| {
+            assert!(!is_minted(env, 99));
+            add_clip(env, 99).unwrap();
+            assert!(is_minted(env, 99));
+            assert!(clip_exists(env, 99));
+        });
+    }
+
+    #[test]
+    fn duplicate_mint_does_not_overwrite_or_clear_entry() {
+        with_contract(|env| {
+            add_clip(env, 123).unwrap();
+            assert_eq!(add_clip(env, 123), Err(Error::ClipAlreadyMinted));
+            assert!(clip_exists(env, 123));
+        });
+    }
+
+    #[test]
+    fn distinct_clips_are_tracked_independently() {
+        with_contract(|env| {
+            add_clip(env, 1).unwrap();
+            add_clip(env, 2).unwrap();
+            assert!(clip_exists(env, 1));
+            assert!(clip_exists(env, 2));
+            assert!(!clip_exists(env, 3));
+    fn save_clip_id_keeps_index_and_mapping_consistent() {
+        with_contract(|env| {
+            let token_id = 1u32;
+            let clip_id = 99u32;
+            crate::clip_id_storage::save_clip_id(env, token_id, clip_id).unwrap();
+            assert!(crate::clip_id_storage::is_clip_mapped(env, clip_id));
+            assert!(clip_exists(env, clip_id));
         });
     }
 }

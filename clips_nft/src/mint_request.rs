@@ -2,7 +2,8 @@ use soroban_sdk::{contracttype, Address, String, Vec};
 
 use crate::{config::Config, storage_constants::MIN_BATCH_MINT_SIZE, types::Error, Royalty};
 
-/// Internal DTO used by the contract when preparing an NFT mint request.
+/// Internal DTO used by the contract when preparing an NFT mint request
+/// (issue #1463).
 ///
 /// Aggregates all required data before a mint transaction is executed.
 #[contracttype]
@@ -27,6 +28,61 @@ pub struct MintRequest {
     pub creator_address: Option<Address>,
     /// Optional human-readable display name for the creator.
     pub creator_display_name: Option<String>,
+}
+
+impl MintRequest {
+    /// Builds a mint request from the required DTO fields (issue #1463).
+    ///
+    /// Optional media and creator-display fields default to `None`.
+    pub fn new(
+        clip_id: u32,
+        owner: Address,
+        creator: Address,
+        metadata_uri: String,
+        royalty_info: Royalty,
+    ) -> Self {
+        Self {
+            clip_id,
+            owner,
+            creator,
+            metadata_uri,
+            thumbnail_uri: None,
+            preview_video_uri: None,
+            royalty_info,
+            creator_address: None,
+            creator_display_name: None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod issue_1463_tests {
+    use super::*;
+    use soroban_sdk::{testutils::Address as _, Address, Env, String, Vec};
+
+    #[test]
+    fn mint_request_dto_fields() {
+        let env = Env::default();
+        let owner = Address::generate(&env);
+        let creator = Address::generate(&env);
+        let royalty = Royalty {
+            recipients: Vec::new(&env),
+            asset_address: None,
+        };
+
+        let request = MintRequest::new(
+            7,
+            owner.clone(),
+            creator.clone(),
+            String::from_str(&env, "ipfs://QmClip"),
+            royalty.clone(),
+        );
+
+        assert_eq!(request.clip_id, 7);
+        assert_eq!(request.owner, owner);
+        assert_eq!(request.metadata_uri, String::from_str(&env, "ipfs://QmClip"));
+        assert_eq!(request.royalty_info, royalty);
+    }
 }
 
 /// Request structure for batch NFT minting.
