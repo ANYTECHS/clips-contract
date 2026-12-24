@@ -12,6 +12,7 @@
 use soroban_sdk::{Address, Env, Symbol};
 
 use crate::platform_fee;
+use crate::royalty_storage;
 use crate::safe_math::safe_royalty_amount;
 use crate::types::{DataKey, Error, TokenId};
 
@@ -149,6 +150,23 @@ pub fn calculate_settlement_with_config(
     calculate_settlement(sale_price, royalty_bps, fee_bps)
 }
 
+/// Calculate settlement for a specific NFT using its persisted royalty record.
+///
+/// Royalty basis points are retrieved through the unified royalty storage API
+/// so payouts always reflect the stored per-NFT royalty configuration.
+///
+/// # Errors
+/// - [`Error::RoyaltyNotFound`] if no royalty record exists for `token_id`
+/// - Any error from [`calculate_settlement_with_config`]
+pub fn calculate_settlement_for_token(
+    env: &Env,
+    token_id: TokenId,
+    sale_price: i128,
+) -> Result<SettlementDistribution, Error> {
+    let royalty = royalty_storage::require_royalty(env, token_id)?;
+    calculate_settlement_with_config(env, sale_price, royalty.bps)
+}
+
 /// Validate that the buyer provided enough funds for the purchase (#1399).
 ///
 /// # Errors
@@ -237,7 +255,14 @@ pub fn settle_marketplace_payment(
     let kind = Symbol::new(env, "marketplace");
     ensure_payment_not_processed(env, kind.clone(), payment_id)?;
 
-    let distribution = calculate_settlement_with_config(env, sale_price, royalty_bps)?;
+    // Prefer the persisted per-NFT royalty record; fall back to the supplied
+    // basis points only when no royalty record has been stored yet.
+    let effective_bps = match royalty_storage::get_royalty(env, token_id) {
+        Some(royalty) => royalty.bps,
+        None => royalty_bps,
+    };
+
+    let distribution = calculate_settlement_with_config(env, sale_price, effective_bps)?;
     mark_listing_sold(env, token_id, seller, buyer, sale_price)?;
 
     record_payment(env, kind, payment_id)?;
@@ -259,6 +284,28 @@ pub fn settle_royalty_payment(
     ensure_payment_not_processed(env, kind.clone(), payment_id)?;
 
     let amount = calculate_platform_fee_amount(sale_price, royalty_bps)?;
+
+    record_payment(env, kind, payment_id)?;
+    Ok(amount)
+}
+
+/// Settle a royalty payment for a specific NFT using its persisted royalty record.
+///
+/// # Errors
+/// - [`Error::RoyaltyNotFound`] if no royalty record exists for `token_id`
+/// - [`Error::PaymentAlreadyProcessed`] if `payment_id` was already settled
+/// - Any error from [`calculate_platform_fee_amount`]
+pub fn settle_royalty_payment_for_token(
+    env: &Env,
+    payment_id: u64,
+    token_id: TokenId,
+    sale_price: i128,
+) -> Result<i128, Error> {
+    let kind = Symbol::new(env, "royalty");
+    ensure_payment_not_processed(env, kind.clone(), payment_id)?;
+
+    let royalty = royalty_storage::require_royalty(env, token_id)?;
+    let amount = calculate_platform_fee_amount(sale_price, royalty.bps)?;
 
     record_payment(env, kind, payment_id)?;
     Ok(amount)

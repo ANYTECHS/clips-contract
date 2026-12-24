@@ -59,9 +59,12 @@ get_max_royalty_bps() -> u32
 
 `set_max_royalty_bps` is an administrative operation; the caller must be the
 contract admin. A value of zero is valid and forbids any non-zero royalty. The
-setter rejects values above `MAX_ROYALTY_BPS = 10_000` with
-`Error::InvalidBasisPoints`, and royalty validation rejects any percentage above
-the configured ceiling with `Error::RoyaltyTooHigh`.
+setter validates updates against `MAX_ROYALTY_BPS = 10_000`, rejects invalid
+values above `10_000` with `Error::InvalidBasisPoints` without mutating
+storage, and emits a `cfg_updt` event when changed. Default royalty updates,
+mint-time royalty initialization, per-token royalty updates, and royalty
+percentage validation all enforce this ceiling and reject any percentage above
+the configured maximum with `Error::RoyaltyTooHigh`.
 
 ## Royalty Assignment and Creator Attribution
 
@@ -89,13 +92,30 @@ multi-recipient payment path calculates each recipient's amount from its own
 basis points and returns a `RoyaltyPaymentResult` containing total royalty,
 platform fee, and payment records.
 
-## Platform Fees
+## Platform and Marketplace Fees
 
-The platform fee is configured in basis points and defaults to zero. Its hard
-limit is `MAX_PLATFORM_FEE_BPS = 1_000` (10%). The payment path reads the fee,
-adds it to the total royalty deduction, and rejects the payment if the combined
+The **platform fee** is configured in basis points (`DataKey::PlatformFee`) via
+`set_platform_fee(admin, fee_bps)` and read via `get_platform_fee()`. It
+defaults to `0` bps and enforces a hard upper limit of
+`MAX_PLATFORM_FEE_BPS = 1_000` (10%), rejecting higher values with
+`Error::InvalidBasisPoints`. The payment path reads the platform fee, adds it
+to the total royalty deduction, and rejects the payment if the combined
 deduction exceeds the sale price. The configured platform recipient is the
 treasury wallet; cumulative fees are tracked as platform revenue.
+
+The **marketplace transaction fee** is configured independently from creator
+royalty fees and platform fees under `DataKey::MarketplaceFee`:
+
+```text
+set_marketplace_fee(admin, fee_bps) -> Result<(), Error>
+get_marketplace_fee() -> u32
+```
+
+It defaults to `0` bps, enforces `MAX_MARKETPLACE_FEE_BPS = 1_000` (10%),
+requires contract admin authorization, rejects out-of-range values with
+`Error::InvalidBasisPoints`, and emits a `cfg_updt` event when changed. Updating
+the marketplace fee never modifies stored creator royalty percentages or
+platform fee settings.
 
 ## Payment Distribution
 

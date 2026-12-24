@@ -863,7 +863,7 @@ free of state mutation.
 | `Unauthorized` | 3 | `transfer_guard`, `listing_validator`, `purchase_validator` | Caller lacks permission (generic). |
 | `ContractPaused` | 4 | `pause_guard`, `royalty_pause_guard`, `listing_validator`, `purchase_validator` | Contract is paused; operation blocked. |
 | `NotPaused` | 5 | `pause`/`unpause` (inline in lib.rs) | Operation requires current pause state. |
-| `TokenNotFound` | 6 | `transfer_guard`, `royalty_validation_pipeline`, `purchase_validator` | Token or royalty config does not exist. |
+| `TokenNotFound` | 230 | `transfer_guard`, `royalty_validation_pipeline`, `purchase_validator` | Token or royalty config does not exist. |
 | `UnauthorizedMinter` | 43 | `mint_authorization` | Caller is not an approved minter. |
 | `UnauthorizedConfigurationUpdate` | 15 | `config_guard`, `royalty_validation_pipeline` | Caller is neither the primary admin nor an accepted registered administrator for the operation. |
 | `RoyaltyFrozen` | 54 | `royalty_freeze`, `royalty_validation_pipeline` | Royalty configuration is permanently locked. |

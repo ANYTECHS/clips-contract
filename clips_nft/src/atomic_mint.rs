@@ -325,6 +325,10 @@ impl AtomicMintContract {
         clip_id_storage::is_clip_mapped(&env, clip_id)
     }
 
+    pub fn clip_id_of(env: Env, token_id: TokenId) -> Result<u32, Error> {
+        clip_id_storage::get_clip_id(&env, token_id)
+    }
+
     pub fn next_token_id(env: Env) -> u32 {
         env.storage()
             .instance()

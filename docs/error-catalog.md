@@ -40,3 +40,11 @@ Payment errors are returned by the marketplace and royalty payment paths.
 | --- | --- | --- | --- |
 | 300 | `InsufficientPayment` | Validation | The buyer did not provide sufficient funds for the NFT purchase; the expected amount is included where supported. |
 | 301 | `UnsupportedAsset` | Validation | The payment asset is not supported for the marketplace or royalty operation. |
+
+## Mint and royalty errors
+
+| Code | Name | Category | Description |
+| --- | --- | --- | --- |
+| 310 | `ClipAlreadyMinted` | Validation | The clip has already been minted and cannot be minted again. |
+| 311 | `InvalidRoyalty` | Royalty | The royalty exceeds the configured maximum. |
+| 312 | `UnauthorizedMint` | Authorization | The caller is not allowed to mint. |

@@ -501,6 +501,9 @@ mod tests {
         assert_eq!(
             ensure_supported_asset(false, &asset),
             Err(unsupported_asset())
+        );
+    }
+
     #[test]
     fn module_name_matches_registry() {
         assert_eq!(ValidationError::MODULE, "validation");
@@ -516,6 +519,9 @@ mod tests {
         assert_eq!(
             ensure_valid_configuration(false),
             Err(invalid_configuration())
+        );
+    }
+
     // ── Batch transfer errors (issue #1394) ──────────────────────────────────
 
     const ALL_BATCH: [BatchTransferError; 6] = [
@@ -620,6 +626,10 @@ mod tests {
         assert_eq!(
             require_sufficient_payment(0, 1),
             Err(insufficient_payment())
+        );
+    }
+
+    #[test]
     fn invalid_request_returns_standardized_error() {
         assert_eq!(
             ensure_valid_request(false),
@@ -653,6 +663,9 @@ mod tests {
         assert_eq!(err.code(), 226);
         assert_eq!(ValidationError::from_code(err.code()), Some(err));
         assert_eq!(err.name(), "InsufficientPayment");
+    }
+
+    #[test]
     fn failed_transfer_returns_standardized_error() {
         assert_eq!(
             ensure_transfer_succeeded(false),
