@@ -16,6 +16,7 @@ use crate::types::{DataKey, Error, TokenId};
 /// Returns `Err(ClipAlreadyMinted)` if `token_id` already has a clip ID, or if
 /// `clip_id` is already mapped to another token.
 pub fn save_clip_id(env: &Env, token_id: TokenId, clip_id: u32) -> Result<(), Error> {
+    if is_clip_mapped(env, clip_id) {
     if env
         .storage()
         .persistent()
@@ -120,6 +121,26 @@ mod tests {
             save_clip_id(env, 1, 100).unwrap();
             let res = save_clip_id(env, 2, 100);
             assert_eq!(res, Err(Error::ClipAlreadyMinted));
+            // Original mapping must remain intact after a rejected duplicate.
+            assert_eq!(get_clip_id(env, 1).unwrap(), 100);
+            assert_eq!(get_clip_id(env, 2), Err(Error::TokenNotFound));
+            assert!(is_clip_mapped(env, 100));
+        });
+    }
+    #[test]
+    fn save_clip_id_same_token_duplicate_fails() {
+        with_contract(|env| {
+            save_clip_id(env, 1, 100).unwrap();
+            let res = save_clip_id(env, 1, 100);
+            assert_eq!(res, Err(Error::ClipAlreadyMinted));
+        });
+    }
+    #[test]
+    fn is_clip_mapped_false_for_unminted() {
+        with_contract(|env| {
+            assert!(!is_clip_mapped(env, 123));
+            save_clip_id(env, 5, 123).unwrap();
+            assert!(is_clip_mapped(env, 123));
         });
     }
     #[test]

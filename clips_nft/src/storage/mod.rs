@@ -10,7 +10,10 @@
 //! | [`keys`]          | #1151  | Compact enum of every storage key used on-chain   |
 //! | [`config`]        | #1153  | [`Config`] getter / setter / validator            |
 //! | [`owner`]         | #1154  | Contract owner address (save / read / update)     |
-//! | [`administrator`] | #1155  | Multi-admin set (add / remove / check)            |
+//! | [`administrator`] | #1530  | Multi-admin set (add / remove / check)            |
+//! | [`token_uri`]     | #1536  | NFT metadata URI (save / read / validate)         |
+//! | [`minted_clips`]  | #1538  | Minted clip index (add / check / dedupe)          |
+//! | [`creator`]       | #1539  | Creator wallet per NFT (save / read)              |
 //! | [`errors`]        | #1560  | Storage-layer error definitions                   |
 //!
 //! # Re-exports
@@ -21,9 +24,12 @@
 
 pub mod administrator;
 pub mod config;
+pub mod creator;
 pub mod errors;
 pub mod keys;
+pub mod minted_clips;
 pub mod owner;
+pub mod token_uri;
 
 // ── Convenience re-exports ────────────────────────────────────────────────────
 
@@ -33,8 +39,17 @@ pub use config::{get_config, set_config, validate_config};
 // Owner helpers (issue #1154)
 pub use owner::{get_owner, save_owner, update_owner};
 
-// Administrator helpers (issue #1155)
+// Administrator helpers (issue #1530)
 pub use administrator::{add_admin, is_admin, remove_admin};
+
+// Token URI helpers (issue #1536)
+pub use token_uri::{get_token_uri, save_token_uri, validate_token_uri};
+
+// Minted clip index helpers (issue #1538)
+pub use minted_clips::{add_minted_clip, is_clip_minted};
+
+// Creator helpers (issue #1539)
+pub use creator::{get_creator, save_creator};
 
 // Storage-layer error type and helper constructors (issue #1560)
 pub use errors::{
