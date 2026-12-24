@@ -17,6 +17,7 @@
 //! | [`minted_clips`]  | #1538  | Minted clip index (add / check / dedupe)          |
 //! | [`creator`]       | #1539  | Creator wallet per NFT (save / read)              |
 //! | [`errors`]        | #1560  | Storage-layer error definitions                   |
+//! | [`royalty`]       | #1540  | Royalty info per NFT (save / update / retrieve)   |
 //!
 //! # Re-exports
 //!
@@ -31,6 +32,7 @@ pub mod errors;
 pub mod keys;
 pub mod minted_clips;
 pub mod owner;
+pub mod royalty;
 pub mod treasury_wallet;
 pub mod token_uri;
 
@@ -60,6 +62,9 @@ pub use creator::{get_creator, save_creator};
 pub use errors::{
     duplicate_record, invalid_storage_key, storage_conflict, storage_not_found, StorageError,
 };
+
+// Royalty helpers (issue #1540)
+pub use royalty::{get_royalty, save_royalty, update_royalty};
 
 // Storage key enum
 pub use keys::StorageKey;
